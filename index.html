@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#F1EEE7">
+  <meta name="description" content="Задачи, объекты и история">
+  <title>Смена — задачи и объекты</title>
+  <link rel="manifest" href="manifest.json">
+  <script>
+    (() => {
+      try {
+        const stored = localStorage.getItem("smena.theme.v1");
+        const system = matchMedia("(prefers-color-scheme: dark)").matches;
+        const theme = stored === "light" || stored === "dark" ? stored : system ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.gate = localStorage.getItem("smena.role") ? "off" : "on";
+        if (localStorage.getItem("smena.sidebar.v1") === "compact") {
+          document.documentElement.dataset.sidebar = "compact";
+        }
+      } catch {
+        document.documentElement.dataset.gate = "on";
+      }
+    })();
+  </script>
+  <link rel="preload" href="assets/fonts/golos-400.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/fonts/golos-600.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="app.css?v=53">
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" width="0" height="0">
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M16.8 7.1c-.9-1.1-2.3-1.8-4-1.8-2.3 0-4 1.2-4 3 0 4.5 8.4 2.2 8.4 7.6 0 2.3-2.1 3.9-5 3.9-2.2 0-4.1-.8-5.2-2.3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6Z"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a4.5 4.5 0 0 0-5.8 5.8L4 17l3 3 4.7-4.7a4.5 4.5 0 0 0 5.8-5.8l-2.6 2.6-2.9-.3-.3-2.9 2.8-2.4Z"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  </svg>
+
+  <section class="role-gate" id="role-gate" aria-labelledby="gate-title">
+    <header class="gate-top">
+      <div class="brand brand--gate" aria-label="Смена">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
+        <span class="brand-word">смена</span>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Сменить тему">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+      </button>
+    </header>
+    <div class="gate-main">
+      <div class="gate-intro">
+        <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Смена · <span id="gate-date">08.12</span></span>
+        <h1 id="gate-title"><span>Выберите</span><span>роль</span></h1>
+        <p class="gate-date" id="gate-longdate">Вторник, 8 декабря</p>
+      </div>
+      <div class="gate-options">
+        <button class="gate-role" type="button" data-gate-role="console">
+          <span class="gate-role-top">
+            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg></span>
+            <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
+          </span>
+          <span class="gate-role-bottom">
+            <span class="gate-role-name">Пульт</span>
+            <span class="gate-kind">Диспетчер</span>
+          </span>
+        </button>
+        <button class="gate-role" type="button" data-gate-role="tech">
+          <span class="gate-role-top">
+            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg></span>
+            <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
+          </span>
+          <span class="gate-role-bottom">
+            <span class="gate-role-name">Техник</span>
+            <span class="gate-kind">Исполнитель</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="shell">
+    <aside class="side">
+      <a class="brand" href="#" aria-label="Смена — задачи">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
+        <span class="brand-word">смена</span>
+      </a>
+      <div class="roles" role="group" aria-label="Роль">
+        <button class="role on" type="button" data-role="console" aria-label="Пульт" title="Пульт">
+          <svg class="icon role-icon" aria-hidden="true"><use href="#i-radio"></use></svg>
+          <span class="role-label">Пульт</span>
+        </button>
+        <button class="role" type="button" data-role="tech" aria-label="Техник" title="Техник">
+          <svg class="icon role-icon" aria-hidden="true"><use href="#i-wrench"></use></svg>
+          <span class="role-label">Техник</span>
+        </button>
+      </div>
+      <nav id="nav" aria-label="Разделы"></nav>
+      <button class="side-toggle" type="button" data-side-toggle aria-controls="nav" aria-expanded="true" aria-label="Свернуть меню" title="Свернуть меню">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
+        <span class="side-toggle-label">Свернуть</span>
+      </button>
+    </aside>
+
+    <main>
+      <header class="top">
+        <div class="top-context">
+          <small>Смена</small>
+          <strong id="title">Задачи</strong>
+        </div>
+        <a class="mobile-brand" href="#" aria-label="Смена">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
+          <span class="brand-word">смена</span>
+        </a>
+        <div class="topright">
+          <label class="search">
+            <svg class="icon" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4 4"/></svg>
+            <input id="search" type="search" placeholder="Адрес или пультовый номер" aria-label="Поиск">
+          </label>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Сменить тему">
+            <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+            <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+          </button>
+          <button id="avatar" class="avatar" type="button" title="Сменить роль" aria-label="Сменить роль">П</button>
+        </div>
+      </header>
+      <section id="view" class="view" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <dialog id="modal" aria-labelledby="modal-title">
+    <header>
+      <div>
+        <small id="kicker"></small>
+        <h2 id="modal-title"></h2>
+      </div>
+      <button id="close" class="x" type="button" aria-label="Закрыть">
+        <svg class="icon" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div id="body"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="app.js?v=53" defer></script>
+  <script src="ui.js?v=53" defer></script>
+</body>
+</html>
