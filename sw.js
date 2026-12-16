@@ -1,11 +1,11 @@
-const CACHE = "smena-shell-v56";
+const CACHE = "smena-shell-v57";
 const FILES = [
   "./",
   "./index.html",
-  "./security.js?v=56",
-  "./app.css?v=56",
-  "./app.js?v=56",
-  "./ui.js?v=56",
+  "./security.js?v=57",
+  "./app.css?v=57",
+  "./app.js?v=57",
+  "./ui.js?v=57",
   "./manifest.json",
   "./icon.svg",
   "./assets/fonts/golos-400.ttf",

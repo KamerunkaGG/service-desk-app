@@ -3259,6 +3259,22 @@ html[data-ui-scale-reduced="true"] .view {
 .custom-fault-pill { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; display: inline-block; padding-block: 5px; line-height: 1.3; }
 .fault-summary-label, .history-head h3, .eventcopy, .dvalue { overflow-wrap: anywhere; }
 .history-head > div { min-width: 0; }
+.shunt-label { margin-bottom: 8px; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.3; }
+.shunt-picker { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.shunt-picker > summary { display: flex; align-items: center; min-height: 50px; padding: 10px 14px; cursor: pointer; color: var(--ink); font-weight: 600; list-style: none; }
+.shunt-picker > summary::-webkit-details-marker { display: none; }
+.shunt-picker > summary::after { content: ""; width: 9px; height: 9px; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.shunt-picker[open] > summary { border-bottom: 1px solid var(--line); }
+.shunt-picker[open] > summary::after { transform: rotate(225deg) translate(-2px, -1px); }
+.shunt-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+.shunt-choice { position: relative; display: grid; min-width: 0; min-height: 48px; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); cursor: pointer; text-align: center; font-weight: 600; }
+.shunt-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.shunt-choice span { overflow-wrap: anywhere; padding: 8px; }
+.shunt-choice input:checked + span { display: grid; width: 100%; min-height: 48px; place-items: center; background: var(--accent-soft); color: var(--accent-ink); }
+.shunt-choice:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.shunt-choice:hover { border-color: var(--accent-ink); }
+.custom-shunt-fault[hidden] { display: none; }
+.custom-shunt-fault input { min-height: 52px; }
 
 /* Destructive actions use the existing danger palette in both themes. */
 .reset-panel { border-color: var(--danger-line); }
