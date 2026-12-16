@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="light" data-locked="on">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -25,7 +25,7 @@
   </script>
   <link rel="preload" href="assets/fonts/golos-400.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/golos-600.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="app.css?v=53">
+  <link rel="stylesheet" href="app.css?v=54">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" width="0" height="0">
@@ -38,6 +38,34 @@
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
   </svg>
 
+  <section class="password-gate" id="password-gate" aria-labelledby="password-title">
+    <header class="gate-top">
+      <div class="brand brand--gate" aria-label="Смена">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
+        <span class="brand-word">смена</span>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Сменить тему">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+      </button>
+    </header>
+    <div class="gate-main auth-main">
+      <div class="gate-intro">
+        <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Смена · ВХОД ПО ПАРОЛЮ</span>
+        <h1 id="password-title"><span>Введите</span><span>пароль</span></h1>
+        <p class="gate-date">Пароль открывает обе роли и все разделы приложения.</p>
+      </div>
+      <form class="auth-card" id="password-form" autocomplete="on">
+        <div class="field full">
+          <label for="app-password">Пароль для пульта и техника</label>
+          <input id="app-password" name="password" type="password" inputmode="numeric" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+        </div>
+        <p class="auth-error" id="password-error" role="alert" hidden></p>
+        <p class="auth-note">Локальная база шифруется при хранении и открывается после ввода пароля.</p>
+        <button class="btn auth-submit" type="submit">Войти</button>
+      </form>
+    </div>
+  </section>
   <section class="role-gate" id="role-gate" aria-labelledby="gate-title">
     <header class="gate-top">
       <div class="brand brand--gate" aria-label="Смена">
@@ -143,7 +171,8 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="app.js?v=53" defer></script>
-  <script src="ui.js?v=53" defer></script>
+  <script src="security.js?v=54" defer></script>
+  <script src="app.js?v=54" defer></script>
+  <script src="ui.js?v=54" defer></script>
 </body>
 </html>

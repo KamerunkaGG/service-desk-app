@@ -121,7 +121,7 @@
   }
 
   function gateIsOpen() {
-    return root.dataset.gate === "on";
+    return root.dataset.gate === "on" && root.dataset.locked !== "on";
   }
 
   function closeGate() {
@@ -162,6 +162,21 @@
     if (shell) shell.inert = false;
   }
 
+  function syncAuthGate() {
+    const locked = root.dataset.locked === "on";
+    const roleChoiceOpen = root.dataset.gate === "on";
+    if (shell) shell.inert = locked || roleChoiceOpen;
+    gate?.setAttribute("aria-hidden", locked || !roleChoiceOpen ? "true" : "false");
+    if (locked || roleChoiceOpen) document.body.classList.add("gate-open");
+    else document.body.classList.remove("gate-open");
+    if (!locked && roleChoiceOpen) {
+      fillGateDate();
+      requestAnimationFrame(() => gate?.querySelector("[data-gate-role]")?.focus({ preventScroll: true }));
+    }
+  }
+
+  window.addEventListener("smena:unlocked", syncAuthGate);
+  window.addEventListener("smena:locked", syncAuthGate);
   gate?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-gate-role]");
     if (!button) return;
