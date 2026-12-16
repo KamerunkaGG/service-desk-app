@@ -3,6 +3,8 @@
 
   const LEGACY_KEY = "smena.dispatch.v1";
   const ENCRYPTED_KEY = "smena.dispatch.encrypted.v1";
+  const SESSION_KEY = "smena.auth.session.v1";
+  const LOGOUT_SIGNAL_KEY = "smena.auth.logoutSignal.v1";
   const BACKUP_FORMAT = "smena.encrypted-backup";
   const DATA_FORMAT = "smena.encrypted-data";
   const KDF_NAME = "PBKDF2-HMAC-SHA-256";
@@ -24,14 +26,16 @@
   const fromBase64 = (value) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 
   async function deriveKey(password) {
-    const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey(
+    const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+    const raw = new Uint8Array(await crypto.subtle.deriveBits(
       { name: "PBKDF2", salt: hexBytes(SALT_HEX), iterations: ITERATIONS, hash: "SHA-256" },
       material,
-      { name: ALGORITHM, length: 256 },
-      false,
-      ["encrypt", "decrypt"]
-    );
+      256
+    ));
+    const sessionToken = toBase64(raw);
+    const key = await crypto.subtle.importKey("raw", raw, { name: ALGORITHM }, false, ["encrypt", "decrypt"]);
+    raw.fill(0);
+    return { key, sessionToken };
   }
 
   async function encryptValue(value, key, format) {
@@ -67,9 +71,7 @@
     return JSON.parse(decoder.decode(clear));
   }
 
-  async function open(password) {
-    if (!globalThis.crypto?.subtle) throw new Error("В этом режиме браузера недоступно шифрование. Откройте проект через локальный сервер.");
-    const key = await deriveKey(password);
+  async function verifyKey(key) {
     let check;
     try {
       check = await crypto.subtle.decrypt(
@@ -81,7 +83,9 @@
       throw new Error("Неверный пароль.");
     }
     if (decoder.decode(check) !== "smena-lock-check-v1") throw new Error("Неверный пароль.");
+  }
 
+  async function readDatabase(key) {
     const encryptedRaw = localStorage.getItem(ENCRYPTED_KEY);
     if (encryptedRaw !== null) {
       let envelope;
@@ -90,7 +94,7 @@
       let data;
       try { data = await decryptValue(envelope, key, DATA_FORMAT); }
       catch { throw new Error("Не удалось расшифровать хранилище. Данные не изменены."); }
-      return { key, data, legacy: false };
+      return data;
     }
 
     const legacyRaw = localStorage.getItem(LEGACY_KEY);
@@ -98,9 +102,47 @@
       let data;
       try { data = JSON.parse(legacyRaw); }
       catch { throw new Error("Старые данные повреждены. Исходная копия не изменена."); }
-      return { key, data, legacy: true };
+      return data;
     }
-    return { key, data: null, legacy: false };
+    return null;
+  }
+
+  async function open(password) {
+    if (!globalThis.crypto?.subtle) throw new Error("В этом режиме браузера недоступно шифрование. Откройте проект через локальный сервер.");
+    const derived = await deriveKey(password);
+    await verifyKey(derived.key);
+    const data = await readDatabase(derived.key);
+    return { key: derived.key, data, sessionToken: derived.sessionToken };
+  }
+
+  function rememberSession(token) {
+    try { sessionStorage.setItem(SESSION_KEY, token); return true; }
+    catch { return false; }
+  }
+
+  function clearSession() {
+    try { sessionStorage.removeItem(SESSION_KEY); }
+    catch {}
+  }
+
+  async function openRememberedSession() {
+    if (!globalThis.crypto?.subtle) return null;
+    let token;
+    try { token = sessionStorage.getItem(SESSION_KEY); }
+    catch { return null; }
+    if (!token) return null;
+    let key;
+    try {
+      const raw = fromBase64(token);
+      if (raw.length !== 32) throw new Error("Invalid session key");
+      key = await crypto.subtle.importKey("raw", raw, { name: ALGORITHM }, false, ["encrypt", "decrypt"]);
+      raw.fill(0);
+      await verifyKey(key);
+    } catch {
+      clearSession();
+      return null;
+    }
+    return { key, data: await readDatabase(key) };
   }
 
   async function saveDatabase(data, key) {
@@ -125,10 +167,14 @@
 
   globalThis.SmenaSecureStore = Object.freeze({
     open,
+    openRememberedSession,
+    rememberSession,
+    clearSession,
     saveDatabase,
     encryptBackup,
     decryptBackup,
     encryptedKey: ENCRYPTED_KEY,
-    legacyKey: LEGACY_KEY
+    legacyKey: LEGACY_KEY,
+    logoutSignalKey: LOGOUT_SIGNAL_KEY
   });
 })();

@@ -235,7 +235,8 @@ async function applyMergedBackup(value){
   try{db=result.data;await save();return result.count}
   catch(e){db=oldDb;try{await save()}catch{}backupError("Не удалось объединить данные. Текущая база сохранена. Возможно, не хватает места.")}
 }function settingsFeaturePanel(id,title,description,key,label,enabled){return '<section class="scale-panel backup-panel" aria-labelledby="'+id+'"><div class="scale-copy"><h2 id="'+id+'">'+title+'</h2><p>'+description+'</p></div><label class="check motion-toggle"><input type="checkbox" data-feature-toggle="'+key+'" '+(enabled?'checked':'')+'><span>'+label+'</span></label></section>'}
-function settingsPage(){return heading("Настройки","Управляйте интерфейсом и локальными данными.")+'<section class="scale-panel backup-panel" aria-labelledby="security-heading"><div class="scale-copy"><h2 id="security-heading">Защита приложения</h2><p>База хранится в зашифрованном виде. Блокировка закроет все разделы.</p></div><button type="button" class="btn secondary backup-open" data-act="lock-app">Заблокировать</button></section>'+settingsFeaturePanel("urgent-heading","Срочные задачи","Если выключить, в новых задачах нельзя будет включить срочность. Уже созданные задачи сохраняются. Срок 3 часа доступен, когда включён выбор сроков.",URGENT_TASKS_KEY,"Разрешить срочные задачи",urgentTasksEnabled())+settingsFeaturePanel("deadlines-heading","Срок выполнения","Если выключить, новые задачи при создании всегда будут без срока. Сроки уже созданных задач сохраняются.",DEADLINES_KEY,"Разрешить выбор срока выполнения",deadlinesEnabled())+storagePanel()+'<section class="scale-panel backup-panel" aria-labelledby="motion-heading"><div class="scale-copy"><h2 id="motion-heading">Анимация карточек</h2><p>Подсветка задачи в работе сохраняется и при отключённой анимации.</p></div><label class="check motion-toggle"><input type="checkbox" data-animation-toggle '+(animationsEnabled()?"checked":"")+'><span>Показывать движущуюся подсветку</span></label></section>'+'<section class="scale-panel" aria-labelledby="scale-heading"><div class="scale-copy"><h2 id="scale-heading">Масштаб интерфейса</h2><p>Шаг 10% · диапазон 50–200%</p></div><div class="scale-controls" role="group" aria-label="Масштаб интерфейса"><button type="button" class="btn secondary scale-button" data-scale="down" aria-label="Уменьшить масштаб на 10%" '+(uiScale<=.5?"disabled":"")+'>−</button><output class="scale-value" aria-live="polite">'+Math.round(uiScale*100)+'%</output><button type="button" class="btn secondary scale-button" data-scale="up" aria-label="Увеличить масштаб на 10%" '+(uiScale>=2?"disabled":"")+'>+</button></div><button type="button" class="btn small secondary scale-reset" data-scale="reset" '+(uiScale===1?"disabled":"")+'>Сбросить</button></section><section class="scale-panel backup-panel" aria-labelledby="backup-heading"><div class="scale-copy"><h2 id="backup-heading">Резервная копия</h2><p>Все данные и настройки в одном файле.</p></div><button type="button" class="btn secondary backup-open" data-act="backup">Импорт и экспорт</button></section>'+(role==="console"?'<section class="scale-panel backup-panel" aria-labelledby="trash-heading"><div class="scale-copy"><h2 id="trash-heading">Корзина</h2><p>Задачи хранятся здесь 30 дней. Сейчас в корзине '+allTrash().length+'.</p></div><button type="button" class="btn secondary backup-open" data-act="open-trash">Открыть корзину</button></section><section class="scale-panel backup-panel reset-panel" aria-labelledby="reset-heading"><div class="scale-copy"><h2 id="reset-heading">Полный сброс</h2><p>Удалить все данные и вернуть исходные настройки.</p></div><button type="button" class="btn danger backup-open" data-act="reset-all">Сбросить приложение</button></section>':"")+foot()}function render(){purgeExpiredTrash();nav();document.querySelectorAll(".role").forEach(b=>b.classList.toggle("on",b.dataset.role===role));$("#avatar").textContent=role==="console"?"П":"Т";$("#title").textContent=page==="settings"?"Настройки":page==="archive"?"Архив":page==="directory"?"Справочник":page==="object"?"Объект":role==="console"?"Задачи":"Доска";$("#view").innerHTML=page==="settings"?settingsPage():page==="archive"?archivePage():page==="directory"?directoryPage():page==="object"?objectPage():tasksPage();syncWorkComets();maybeWarnStorage()}function syncWorkComets(){document.documentElement.dataset.workAnimation=animationsEnabled()?"on":"off";if(!animationsEnabled()){document.querySelectorAll(".comet-ring").forEach(x=>x.remove());return}window.__smenaCometEpoch??=performance.now();const epoch=window.__smenaCometEpoch,speed=360;function pointAt(s,w,h,r){let top=w-2*r,side=h-2*r,arc=Math.PI*r/2,L=2*(top+side)+4*arc;s=(s%L+L)%L;if(s<top)return{x:r+s,y:0,L};s-=top;if(s<arc){let a=-Math.PI/2+s/r;return{x:w-r+r*Math.cos(a),y:r+r*Math.sin(a),L}}s-=arc;if(s<side)return{x:w,y:r+s,L};s-=side;if(s<arc){let a=s/r;return{x:w-r+r*Math.cos(a),y:h-r+r*Math.sin(a),L}}s-=arc;if(s<top)return{x:w-r-s,y:h,L};s-=top;if(s<arc){let a=Math.PI/2+s/r;return{x:r+r*Math.cos(a),y:h-r+r*Math.sin(a),L}}s-=arc;if(s<side)return{x:0,y:h-r-s,L};s-=side;let a=Math.PI+s/r;return{x:r+r*Math.cos(a),y:r+r*Math.sin(a),L}}document.querySelectorAll(".task.work").forEach(card=>{let w=card.clientWidth,h=card.clientHeight,r=Math.min(18,h/2),probe=pointAt(0,w,h,r),L=probe.L;let ring=card.querySelector(":scope > .comet-ring");if(!ring){ring=document.createElement("span");ring.className="comet-ring";ring.setAttribute("aria-hidden","true");card.append(ring)}function frame(now){if(!card.isConnected)return;let d=(L-((now-epoch)*speed/1000%L)+L)%L,head=pointAt(d,w,h,r),tail=pointAt(d+348,w,h,r),theta=(Math.atan2(head.x-w/2,-(head.y-h/2))*180/Math.PI+360)%360,tailTheta=(Math.atan2(tail.x-w/2,-(tail.y-h/2))*180/Math.PI+360)%360,span=(tailTheta-theta+360)%360;ring.style.setProperty("--work-comet-angle",`${theta}deg`);ring.style.setProperty("--work-comet-span",`${span}deg`);ring.style.setProperty("--work-comet-fade-1",`${span*.06}deg`);ring.style.setProperty("--work-comet-fade-2",`${span*.28}deg`);ring.style.setProperty("--work-comet-fade-3",`${span*.62}deg`);ring.style.setProperty("--work-comet-fade-4",`${span*.94}deg`);requestAnimationFrame(frame)}frame(performance.now())})}function modal(title,kicker,html){let dlg=$("#modal");if(dlg.open)dlg.close();$("#modal-title").textContent=title;$("#kicker").textContent=kicker;$("#body").innerHTML=html.replace(/<button\b(?=[^>]*data-act="close")[^>]*>[\s\S]*?<\/button>/gi,"");dlg.showModal()}
+function settingsTaskOptions(){return role==="console"?settingsFeaturePanel("urgent-heading","Срочные задачи","Если выключить, в новых задачах нельзя будет включить срочность. Уже созданные задачи сохраняются. Срок 3 часа доступен, когда включён выбор сроков.",URGENT_TASKS_KEY,"Разрешить срочные задачи",urgentTasksEnabled())+settingsFeaturePanel("deadlines-heading","Срок выполнения","Если выключить, новые задачи при создании всегда будут без срока. Сроки уже созданных задач сохраняются.",DEADLINES_KEY,"Разрешить выбор срока выполнения",deadlinesEnabled()):""}
+function settingsPage(){return heading("Настройки","Управляйте интерфейсом и локальными данными.")+'<section class="scale-panel backup-panel" aria-labelledby="security-heading"><div class="scale-copy"><h2 id="security-heading">Сеанс приложения</h2><p>Чтобы снова запросить пароль и выбрать роль, завершите сеанс. Сочетание Ctrl+Alt+M тоже выполняет выход.</p></div><button type="button" class="btn secondary backup-open" data-act="logout-app">Выйти</button></section>'+settingsTaskOptions()+storagePanel()+'<section class="scale-panel backup-panel" aria-labelledby="motion-heading"><div class="scale-copy"><h2 id="motion-heading">Анимация карточек</h2><p>Подсветка задачи в работе сохраняется и при отключённой анимации.</p></div><label class="check motion-toggle"><input type="checkbox" data-animation-toggle '+(animationsEnabled()?"checked":"")+'><span>Показывать движущуюся подсветку</span></label></section>'+'<section class="scale-panel" aria-labelledby="scale-heading"><div class="scale-copy"><h2 id="scale-heading">Масштаб интерфейса</h2><p>Шаг 10% · диапазон 50–200%</p></div><div class="scale-controls" role="group" aria-label="Масштаб интерфейса"><button type="button" class="btn secondary scale-button" data-scale="down" aria-label="Уменьшить масштаб на 10%" '+(uiScale<=.5?"disabled":"")+'>−</button><output class="scale-value" aria-live="polite">'+Math.round(uiScale*100)+'%</output><button type="button" class="btn secondary scale-button" data-scale="up" aria-label="Увеличить масштаб на 10%" '+(uiScale>=2?"disabled":"")+'>+</button></div><button type="button" class="btn small secondary scale-reset" data-scale="reset" '+(uiScale===1?"disabled":"")+'>Сбросить</button></section><section class="scale-panel backup-panel" aria-labelledby="backup-heading"><div class="scale-copy"><h2 id="backup-heading">Резервная копия</h2><p>Все данные и настройки в одном файле.</p></div><button type="button" class="btn secondary backup-open" data-act="backup">Импорт и экспорт</button></section>'+(role==="console"?'<section class="scale-panel backup-panel" aria-labelledby="trash-heading"><div class="scale-copy"><h2 id="trash-heading">Корзина</h2><p>Задачи хранятся здесь 30 дней. Сейчас в корзине '+allTrash().length+'.</p></div><button type="button" class="btn secondary backup-open" data-act="open-trash">Открыть корзину</button></section><section class="scale-panel backup-panel reset-panel" aria-labelledby="reset-heading"><div class="scale-copy"><h2 id="reset-heading">Полный сброс</h2><p>Удалить все данные и вернуть исходные настройки.</p></div><button type="button" class="btn danger backup-open" data-act="reset-all">Сбросить приложение</button></section>':"")+foot()}function render(){purgeExpiredTrash();nav();document.querySelectorAll(".role").forEach(b=>b.classList.toggle("on",b.dataset.role===role));$("#avatar").textContent=role==="console"?"П":"Т";$("#title").textContent=page==="settings"?"Настройки":page==="archive"?"Архив":page==="directory"?"Справочник":page==="object"?"Объект":role==="console"?"Задачи":"Доска";$("#view").innerHTML=page==="settings"?settingsPage():page==="archive"?archivePage():page==="directory"?directoryPage():page==="object"?objectPage():tasksPage();syncWorkComets();maybeWarnStorage()}function syncWorkComets(){document.documentElement.dataset.workAnimation=animationsEnabled()?"on":"off";if(!animationsEnabled()){document.querySelectorAll(".comet-ring").forEach(x=>x.remove());return}window.__smenaCometEpoch??=performance.now();const epoch=window.__smenaCometEpoch,speed=360;function pointAt(s,w,h,r){let top=w-2*r,side=h-2*r,arc=Math.PI*r/2,L=2*(top+side)+4*arc;s=(s%L+L)%L;if(s<top)return{x:r+s,y:0,L};s-=top;if(s<arc){let a=-Math.PI/2+s/r;return{x:w-r+r*Math.cos(a),y:r+r*Math.sin(a),L}}s-=arc;if(s<side)return{x:w,y:r+s,L};s-=side;if(s<arc){let a=s/r;return{x:w-r+r*Math.cos(a),y:h-r+r*Math.sin(a),L}}s-=arc;if(s<top)return{x:w-r-s,y:h,L};s-=top;if(s<arc){let a=Math.PI/2+s/r;return{x:r+r*Math.cos(a),y:h-r+r*Math.sin(a),L}}s-=arc;if(s<side)return{x:0,y:h-r-s,L};s-=side;let a=Math.PI+s/r;return{x:r+r*Math.cos(a),y:r+r*Math.sin(a),L}}document.querySelectorAll(".task.work").forEach(card=>{let w=card.clientWidth,h=card.clientHeight,r=Math.min(18,h/2),probe=pointAt(0,w,h,r),L=probe.L;let ring=card.querySelector(":scope > .comet-ring");if(!ring){ring=document.createElement("span");ring.className="comet-ring";ring.setAttribute("aria-hidden","true");card.append(ring)}function frame(now){if(!card.isConnected)return;let d=(L-((now-epoch)*speed/1000%L)+L)%L,head=pointAt(d,w,h,r),tail=pointAt(d+348,w,h,r),theta=(Math.atan2(head.x-w/2,-(head.y-h/2))*180/Math.PI+360)%360,tailTheta=(Math.atan2(tail.x-w/2,-(tail.y-h/2))*180/Math.PI+360)%360,span=(tailTheta-theta+360)%360;ring.style.setProperty("--work-comet-angle",`${theta}deg`);ring.style.setProperty("--work-comet-span",`${span}deg`);ring.style.setProperty("--work-comet-fade-1",`${span*.06}deg`);ring.style.setProperty("--work-comet-fade-2",`${span*.28}deg`);ring.style.setProperty("--work-comet-fade-3",`${span*.62}deg`);ring.style.setProperty("--work-comet-fade-4",`${span*.94}deg`);requestAnimationFrame(frame)}frame(performance.now())})}function modal(title,kicker,html){let dlg=$("#modal");if(dlg.open)dlg.close();$("#modal-title").textContent=title;$("#kicker").textContent=kicker;$("#body").innerHTML=html.replace(/<button\b(?=[^>]*data-act="close")[^>]*>[\s\S]*?<\/button>/gi,"");dlg.showModal()}
 function close(){if($("#modal").open)$("#modal").close()}
 function field(label,n,value,type,attrs){return'<div class="field"><label for="'+n+'">'+label+'</label><input id="'+n+'" name="'+n+'" type="'+(type||"text")+'" value="'+esc(value||"")+'" '+(attrs||"")+"></div>"}
 function durations(value,includeNone){return'<select name="duration">'+(includeNone?'<option value="none">Без срока</option>':"")+'<option value="6" '+(value==="6"?"selected":"")+'>6 часов</option><option value="12" '+(value==="12"?"selected":"")+'>12 часов</option><option value="24" '+(value==="24"?"selected":"")+'>24 часа</option><option value="custom">Свой срок</option>'+(includeNone?"":'<option value="none">Без срока</option>')+'</select>'}
@@ -299,7 +300,7 @@ function taskEditForm(t){
     if(changes.length){event(t.objectId,"Пульт изменил задачу: "+changes.join("; "),t.id);save()}
     close();taskDetails(t);if(changes.length)notify("Изменения задачи сохранены.")
   }
-}function action(a,n){if(a==="lock-app")return lockApp();if(a==="backup")return backupDialog();if(a==="open-trash")return trashDialog();if(a==="reset-all")return resetDialog();if(a==="new-task")return taskForm();if(a==="new-object")return objectForm();if(a==="close")return close();if(a==="back"){page=fromPage||"directory";return render()}if(a==="edit-object")return objectForm(db.objects.find(o=>o.id===n));if(a==="delete-object"){let o=db.objects.find(x=>x.id===n);if(o&&role==="console"){o.deleted=true;o.deletedAt=now();event(o.id,"Объект удалён из справочника");save();close();render();notify("Запись удалена; история сохранена.")}return}let t=db.tasks.find(x=>x.id===n);if(!t)return;if(a==="trash-task")return deleteTaskDialog(t);if(a==="undo-take"){if(role!=="tech"||t.status!=="work")return;t.status="new";t.takenAt=null;event(t.objectId,"Техник отменил взятие задачи в работу",t.id);save();render();notify("Задача снова доступна как новая.");return}if(a==="trash-restore")return restoreTrashTask(n);if(a==="trash-delete")return permanentDeleteTrashTask(n);if(a==="take"){t.status="work";t.takenAt=now();event(t.objectId,"Техник взял задачу в работу",t.id);save();render();notify("Задача взята в работу.")}if(a==="finish")finishForm(t);if(a==="extend")extensionForm(t);if(a==="review")review(t);if(a==="details")taskDetails(t);if(a==="edit-task"&&role==="console")taskEditForm(t);if(a==="object-history"){picked=t.objectId;fromPage=page;page="object";close();render()}}
+}function action(a,n){if(a==="logout-app"||a==="lock-app")return logoutApp();if(a==="backup")return backupDialog();if(a==="open-trash")return trashDialog();if(a==="reset-all")return resetDialog();if(a==="new-task")return taskForm();if(a==="new-object")return objectForm();if(a==="close")return close();if(a==="back"){page=fromPage||"directory";return render()}if(a==="edit-object")return objectForm(db.objects.find(o=>o.id===n));if(a==="delete-object"){let o=db.objects.find(x=>x.id===n);if(o&&role==="console"){o.deleted=true;o.deletedAt=now();event(o.id,"Объект удалён из справочника");save();close();render();notify("Запись удалена; история сохранена.")}return}let t=db.tasks.find(x=>x.id===n);if(!t)return;if(a==="trash-task")return deleteTaskDialog(t);if(a==="undo-take"){if(role!=="tech"||t.status!=="work")return;t.status="new";t.takenAt=null;event(t.objectId,"Техник отменил взятие задачи в работу",t.id);save();render();notify("Задача снова доступна как новая.");return}if(a==="trash-restore")return restoreTrashTask(n);if(a==="trash-delete")return permanentDeleteTrashTask(n);if(a==="take"){t.status="work";t.takenAt=now();event(t.objectId,"Техник взял задачу в работу",t.id);save();render();notify("Задача взята в работу.")}if(a==="finish")finishForm(t);if(a==="extend")extensionForm(t);if(a==="review")review(t);if(a==="details")taskDetails(t);if(a==="edit-task"&&role==="console")taskEditForm(t);if(a==="object-history"){picked=t.objectId;fromPage=page;page="object";close();render()}}
 document.addEventListener("change",e=>{if(e.target.matches("[data-animation-toggle]")){setAnimationsEnabled(e.target.checked);return}if(e.target.matches("[data-feature-toggle]"))setFeatureEnabled(e.target.dataset.featureToggle,e.target.checked)});document.addEventListener("click",e=>{let scale=e.target.closest("[data-scale]");if(scale){changeScale(scale.dataset.scale);return}let tf=e.target.closest("[data-task-filter]");if(tf){taskFilter=tf.dataset.taskFilter;render();return}let af=e.target.closest("[data-archive-filter]");if(af){archiveFilter=af.dataset.archiveFilter;archiveFrom="";archiveTo="";render();return}let r=e.target.closest("[data-role]");if(r){role=r.dataset.role;localStorage.setItem("smena.role",role);page=role==="console"?"tasks":"board";render();return}let n=e.target.closest("[data-page]");if(n){page=n.dataset.page;picked=null;render();return}let a=e.target.closest("[data-act]");if(a){action(a.dataset.act,a.dataset.id);return}let o=e.target.closest("[data-object]");if(o){picked=o.dataset.object;fromPage=page;page="object";render()}});
 $("#view").addEventListener("change",e=>{let input=e.target.closest("[data-archive-date]");if(!input)return;if(input.dataset.archiveDate==="from")archiveFrom=input.value;else archiveTo=input.value;archiveFilter="custom";render()});
 $("#search").oninput=e=>{q=e.target.value.trim();render()};
@@ -307,12 +308,9 @@ $("#avatar").onclick=()=>{role=role==="console"?"tech":"console";localStorage.se
 $("#close").onclick=close;
 $("#modal").addEventListener("cancel",e=>e.preventDefault());
 
-let idleLockTimer=null,backgroundLockTimer=null;
 function lockApp(){
   if(!appUnlocked)return;
-  appUnlocked=false;
-  clearTimeout(idleLockTimer);clearTimeout(backgroundLockTimer);
-  secureKey=null;db={version:1,objects:[],tasks:[],events:[]};q="";picked=null;
+  appUnlocked=false;secureKey=null;db={version:1,objects:[],tasks:[],events:[]};q="";picked=null;
   try{close()}catch{}
   $("#body").replaceChildren();$("#modal-title").textContent="";$("#kicker").textContent="";
   $("#view").replaceChildren();$("#nav").replaceChildren();$("#search").value="";
@@ -320,14 +318,17 @@ function lockApp(){
   document.documentElement.dataset.locked="on";
   const shell=document.querySelector(".shell");if(shell)shell.inert=true;
   $("#role-gate")?.setAttribute("aria-hidden","true");
-  document.body.classList.add("gate-open");
-  $("#app-password").value="";
+  document.body.classList.add("gate-open");$("#app-password").value="";
   window.dispatchEvent(new Event("smena:locked"));
 }
-function refreshLockTimers(){
-  if(!appUnlocked)return;
-  clearTimeout(idleLockTimer);
-  idleLockTimer=setTimeout(lockApp,15*60*1000);
+function logoutApp(){
+  SmenaSecureStore.clearSession();
+  try{
+    localStorage.setItem(SmenaSecureStore.logoutSignalKey,Date.now().toString(36)+Math.random().toString(36).slice(2));
+    localStorage.removeItem("smena.role");
+  }catch{}
+  role="console";page="tasks";document.documentElement.dataset.gate="on";
+  lockApp();
 }
 function showBackupNoticeFromHash(){
   if(location.hash==="#backup-restored"){
@@ -338,36 +339,46 @@ function showBackupNoticeFromHash(){
 }
 
 const passwordForm=$("#password-form"),passwordInput=$("#app-password"),passwordError=$("#password-error"),passwordSubmit=passwordForm.querySelector("[type=submit]");
+async function activateApp(opened,remember){
+  secureKey=opened.key;db=load(opened.data);appUnlocked=true;
+  try{await save()}catch(error){appUnlocked=false;secureKey=null;db={version:1,objects:[],tasks:[],events:[]};SmenaSecureStore.clearSession();throw new Error("Не удалось зашифровать или сохранить данные. Старые записи оставлены без изменений.")}
+  const sessionSaved=remember?SmenaSecureStore.rememberSession(opened.sessionToken):true;
+  passwordInput.value="";passwordError.hidden=true;document.documentElement.dataset.locked="off";
+  window.dispatchEvent(new Event("smena:unlocked"));applyScale();showBackupNoticeFromHash();render();
+  if(!sessionSaved)notify("Сеанс не удалось сохранить. После обновления потребуется пароль.");
+}
 passwordForm.addEventListener("submit",async event=>{
   event.preventDefault();
-  if(appUnlocked)return;
+  if(appUnlocked||passwordSubmit.disabled)return;
   const password=passwordInput.value;
   if(!password)return;
   passwordSubmit.disabled=true;passwordSubmit.textContent="Проверяю…";passwordError.hidden=true;
-  try{
-    const opened=await SmenaSecureStore.open(password);
-    secureKey=opened.key;db=load(opened.data);appUnlocked=true;
-    try{await save()}catch(error){appUnlocked=false;secureKey=null;db={version:1,objects:[],tasks:[],events:[]};throw new Error("Не удалось зашифровать или сохранить данные. Старые записи оставлены без изменений.")}
-    passwordInput.value="";document.documentElement.dataset.locked="off";
-    window.dispatchEvent(new Event("smena:unlocked"));applyScale();showBackupNoticeFromHash();render();refreshLockTimers();
-  }catch(error){
+  try{await activateApp(await SmenaSecureStore.open(password),true)}
+  catch(error){
     appUnlocked=false;secureKey=null;db={version:1,objects:[],tasks:[],events:[]};
     passwordError.textContent=error.message||"Не удалось открыть приложение.";passwordError.hidden=false;passwordInput.value="";passwordInput.focus();
   }finally{passwordSubmit.disabled=false;passwordSubmit.textContent="Войти"}
 });
-
-window.addEventListener("storage",e=>{if(e.storageArea===localStorage&&(e.key===SmenaSecureStore.encryptedKey||e.key===SmenaSecureStore.legacyKey||e.key===URGENT_TASKS_KEY||e.key===DEADLINES_KEY||e.key===null||(e.key==="smena.role"&&e.newValue===null)))location.reload()});
-window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(appUnlocked)render()},120)});
-window.addEventListener("pagehide",lockApp);
-document.addEventListener("pointerdown",refreshLockTimers,true);
-document.addEventListener("keydown",refreshLockTimers,true);
-document.addEventListener("visibilitychange",()=>{
-  if(!appUnlocked)return;
-  if(document.visibilityState==="hidden"){
-    clearTimeout(backgroundLockTimer);backgroundLockTimer=setTimeout(lockApp,5*60*1000);
-  }else{
-    clearTimeout(backgroundLockTimer);refreshLockTimers();
+async function restoreRememberedSession(){
+  try{
+    const opened=await SmenaSecureStore.openRememberedSession();
+    if(opened)await activateApp(opened,false);
+  }catch(error){
+    SmenaSecureStore.clearSession();
+    passwordError.textContent="Сеанс не восстановлен. Введите пароль ещё раз.";passwordError.hidden=false;
+  }finally{passwordSubmit.disabled=false;passwordSubmit.textContent="Войти"}
+}
+passwordSubmit.disabled=true;passwordSubmit.textContent="Восстанавливаю сеанс…";
+restoreRememberedSession();
+document.addEventListener("keydown",event=>{
+  if(event.ctrlKey&&event.altKey&&event.key.toLowerCase()==="m"){
+    event.preventDefault();logoutApp();
   }
 });
-setInterval(()=>{if(appUnlocked&&!$("#modal").open&&document.visibilityState==="visible")render()},30000);if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+window.addEventListener("storage",e=>{
+  if(e.storageArea!==localStorage)return;
+  if(e.key===SmenaSecureStore.logoutSignalKey){SmenaSecureStore.clearSession();location.reload();return}
+  if(e.key===SmenaSecureStore.encryptedKey||e.key===SmenaSecureStore.legacyKey||e.key===URGENT_TASKS_KEY||e.key===DEADLINES_KEY||e.key===null||(e.key==="smena.role"&&e.newValue===null))location.reload();
+});
+window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(appUnlocked)render()},120)});setInterval(()=>{if(appUnlocked&&!$("#modal").open&&document.visibilityState==="visible")render()},30000);if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
