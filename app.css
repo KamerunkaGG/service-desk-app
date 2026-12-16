@@ -1034,6 +1034,8 @@ main::before {
 .heading > .btn {
   flex: 0 0 auto;
 }
+.heading-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.heading-actions .btn { flex: 0 0 auto; }
 
 /* ----------------------------------------------------------------- buttons */
 
@@ -1293,6 +1295,16 @@ main::before {
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-history {
+  display: block;
+  margin: -5px 0 10px 2px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3252,13 +3264,38 @@ html[data-ui-scale-reduced="true"] .view {
 .backup-error { color: var(--danger); line-height: 1.4; overflow-wrap: anywhere; }
 .backup-dialog .formactions { margin-top: 0; }
 @media (max-width: 720px) {
+  .heading-actions { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .heading-actions .btn { width: 100%; }
   .backup-panel .backup-open { width: 100%; min-height: 48px; }
+  .ocr-address-compare { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Free-text fault labels must wrap on narrow task cards and in history. */
 .custom-fault-pill { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; display: inline-block; padding-block: 5px; line-height: 1.3; }
 .fault-summary-label, .history-head h3, .eventcopy, .dvalue { overflow-wrap: anywhere; }
 .history-head > div { min-width: 0; }
+.object-note { margin: 8px 0 14px; color: var(--ink-muted); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.note-field textarea.short-note { min-height: 84px; }
+.screenshot-import { gap: 16px; }
+.screenshot-image-preview { display: grid; gap: 8px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+.screenshot-image-preview img { display: block; width: 100%; max-height: min(36dvh, 360px); object-fit: contain; }
+.screenshot-image-preview p { margin: 0; padding: 0 14px 12px; color: var(--ink-muted); font-size: 14px; overflow-wrap: anywhere; }
+.screenshot-ocr-status { margin: 0; color: var(--ink-soft); }
+.screenshot-data-stage, .screenshot-merge-stage { display: grid; gap: 16px; }
+.screenshot-data-stage[hidden], .screenshot-merge-stage[hidden] { display: none; }
+.ocr-contact-list, .ocr-merge-contacts, .ocr-import-contact-list { display: grid; gap: 10px; }
+.ocr-contact-row, .ocr-merge-contact, .ocr-import-contact { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+.ocr-contact-fields { gap: 12px; }
+.ocr-contact-remove { align-self: flex-start; margin-top: 8px; min-height: 44px; }
+.ocr-merge-contact { display: grid; gap: 8px; }
+.ocr-merge-contact > div, .ocr-import-contact { overflow-wrap: anywhere; }
+.ocr-merge-contact strong, .ocr-import-contact strong { display: block; color: var(--ink); }
+.ocr-merge-contact span, .ocr-import-contact span { display: block; color: var(--ink-soft); }
+.ocr-merge-contact label { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.field-label { display: block; margin: 0 0 8px; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.3; }
+.ocr-address-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.ocr-address-compare p { min-width: 0; margin: 0; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); overflow-wrap: anywhere; }
+.screenshot-raw pre { max-height: 32dvh; overflow: auto; margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); font-family: var(--font); font-size: 14px; line-height: 1.45; }
 .shunt-label { margin-bottom: 8px; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.3; }
 .shunt-picker { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .shunt-picker > summary { display: flex; align-items: center; min-height: 50px; padding: 10px 14px; cursor: pointer; color: var(--ink); font-weight: 600; list-style: none; }
