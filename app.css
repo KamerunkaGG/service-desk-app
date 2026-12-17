@@ -1564,6 +1564,12 @@ main::before {
   white-space: nowrap;
 }
 
+.object-task-count {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
 /* ----------------------------------------------------------------- summary */
 
 .summary {
