@@ -25,7 +25,7 @@
   </script>
   <link rel="preload" href="assets/fonts/golos-400.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/golos-600.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="app.css?v=70">
+  <link rel="stylesheet" href="app.css?v=72">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" width="0" height="0">
@@ -53,7 +53,7 @@
       <div class="gate-intro">
         <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Смена · ВХОД ПО ПАРОЛЮ</span>
         <h1 id="password-title"><span>Вход</span><span>в Смену</span></h1>
-        <p class="gate-date">Войдите под своей учётной записью. Роль назначает владелец. <span id="local-export"></span></p>
+        <p class="gate-date">Введите общий пароль, затем выберите роль. <span id="local-export"></span></p>
       </div>
       <form class="auth-card" id="project-form" hidden>
         <div class="field full"><label for="project-url">Project URL</label><input id="project-url" required placeholder="https://….supabase.co" autocomplete="off"></div>
@@ -63,8 +63,7 @@
       </form>
       <form class="auth-card" id="password-form" hidden autocomplete="on">
         <div class="field full">
-          <label for="app-email">Почта</label><input id="app-email" type="email" required autocomplete="username"></div>
-        <div class="field full"><label for="app-password">Пароль</label>
+          <label for="app-password">Пароль</label>
           <input id="app-password" name="password" type="password"  autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
         </div>
         <p class="auth-error" id="password-error" role="alert" hidden></p>
@@ -157,7 +156,7 @@
             <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
             <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
           </button>
-          <button id="avatar" class="avatar" type="button" title="Выйти из учётной записи" aria-label="Выйти из учётной записи">П</button>
+          <button id="avatar" class="avatar" type="button" title="Сменить роль" aria-label="Сменить роль">П</button>
         </div>
       </header>
       <section id="view" class="view" aria-live="polite"></section>
@@ -180,11 +179,11 @@
   <div id="cloud-status" class="notice" role="status" hidden></div>
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="supabase.js?v=70" defer></script>
-  <script src="project.js?v=71" defer></script>
-  <script src="cloud.js?v=70" defer></script>
-  <script src="security.js?v=70" defer></script>
-  <script src="app.js?v=70" defer></script>
-  <script src="ui.js?v=70" defer></script>
+  <script src="supabase.js?v=72" defer></script>
+  <script src="project.js?v=72" defer></script>
+  <script src="cloud.js?v=72" defer></script>
+  <script src="security.js?v=72" defer></script>
+  <script src="app.js?v=72" defer></script>
+  <script src="ui.js?v=72" defer></script>
 </body>
 </html>

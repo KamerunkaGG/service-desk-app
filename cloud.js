@@ -2,7 +2,7 @@
 function smenaCloud(url,key,onChange,onDisconnect){
  if(!/^https:\/\/[a-z0-9]{10,40}\.supabase\.co$/.test(url)||!/^sb_publishable_[A-Za-z0-9_-]{12,}$/.test(key))
    throw Error("Проверьте адрес проекта и открытый ключ sb_publishable_.");
- const api=supabase.createClient(url,key,{auth:{storage:sessionStorage,detectSessionInUrl:false},
+ const api=supabase.createClient(url,key,{auth:{storage:localStorage,detectSessionInUrl:false},
    global:{fetch:(input,options={})=>fetch(input,{...options,signal:AbortSignal.any([AbortSignal.timeout(30000),...(options.signal?[options.signal]:[])])})}})
  let channel,user,base,meta,identity
  const groups=["objects","tasks","events"]
@@ -99,19 +99,22 @@ function smenaCloud(url,key,onChange,onDisconnect){
    return {next,profile:identity,data}
  }
  async function login(credentials){
-   const session=credentials?(await result(api.auth.signInWithPassword(credentials))).session:(await result(api.auth.getSession())).session
-   if(!session)return null
-   user=session.user
+   let session=(await result(api.auth.getSession())).session
+   if(credentials){if(!session)session=(await result(api.auth.signInAnonymously())).session; await result(api.rpc("smena_shared_access",{passcode:credentials.password,chosen_role:"console"}))}
+   if(!session||(!credentials&&sessionStorage.getItem("smena.shared.unlocked")!=="yes"))return null
+   user=session.user; if(credentials){sessionStorage.setItem("smena.shared.unlocked","yes");sessionStorage.setItem("smena.shared.passcode",credentials.password)}
    const pending=await resolve()
    const view=await snapshot(true)
    channel=api.channel("smena-changes").on("postgres_changes",{event:"UPDATE",schema:"public",table:"smena_state"},onChange)
      .subscribe(status=>{if(status==="SUBSCRIBED")onChange();else if(status!=="CLOSED")onDisconnect()})
    return {view,pending}
  }
+ async function changeRole(chosen_role){await result(api.rpc("smena_shared_access",{passcode:sessionStorage.getItem("smena.shared.passcode"),chosen_role}));return snapshot(true)}
  async function logout(){
+   sessionStorage.removeItem("smena.shared.unlocked");sessionStorage.removeItem("smena.shared.passcode")
    if(channel)api.removeChannel(channel).catch(()=>{})
-   await api.auth.signOut({scope:"local"}).catch(()=>{})
-   sessionStorage.removeItem("sb-"+new URL(url).hostname.split(".")[0]+"-auth-token")
+   
+   
  }
- return {login,logout,accept,snapshot,commit,resolve,get rev(){return meta?.rev},get userId(){return user?.id}}
+ return {login,logout,changeRole,accept,snapshot,commit,resolve,get rev(){return meta?.rev},get userId(){return user?.id}}
 }
