@@ -1,13 +1,16 @@
-const CACHE = "smena-shell-v63";
+const CACHE = "smena-shell-v71";
 const FILES = [
   "./",
   "./index.html",
-  "./security.js?v=62",
-  "./app.css?v=63",
+  "./app.css?v=70",
   "./assets/ocr/tesseract.min.js?v=62",
   "./assets/ocr/importer.js?v=62",
-  "./app.js?v=63",
-  "./ui.js?v=62",
+  "./supabase.js?v=70",
+  "./project.js?v=71",
+  "./cloud.js?v=70",
+  "./security.js?v=70",
+  "./app.js?v=70",
+  "./ui.js?v=70",
   "./manifest.json",
   "./icon.svg",
   "./assets/fonts/golos-400.ttf",
@@ -30,12 +33,13 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("smena-shell-") && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
+  if (!event.request.url.startsWith(self.registration.scope)) return;
   if (event.request.method !== "GET") return;
 
   if (event.request.mode === "navigate") {
@@ -59,7 +63,7 @@ self.addEventListener("fetch", (event) => {
         hit ||
         fetch(event.request)
           .then((response) => {
-            if (response.ok && new URL(event.request.url).origin === location.origin) {
+            if (response.ok && FILES.some(file=>new URL(file,self.registration.scope).href===event.request.url)) {
               const copy = response.clone();
               caches.open(CACHE).then((cache) => cache.put(event.request, copy));
             }

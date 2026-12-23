@@ -53,6 +53,9 @@
   });
 
   syncTheme();
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-settings-theme]")) setTheme(effectiveTheme() === "dark" ? "light" : "dark");
+  });
 
   /* ------------------------------------------------------------- sidebar */
 
@@ -133,12 +136,10 @@
 
   function chooseRole(role) {
     if (role !== "console" && role !== "tech") return;
-    try {
-      localStorage.setItem("smena.role", role);
-    } catch (e) {}
-    closeGate();
+
     const appRole = document.querySelector(`.role[data-role="${role}"]`);
     if (appRole) appRole.click();
+    closeGate();
     window.scrollTo({ top: 0, behavior: "auto" });
     requestAnimationFrame(() => {
       const heading = document.querySelector("#view h1");

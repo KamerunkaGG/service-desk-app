@@ -14,18 +14,18 @@
         const system = matchMedia("(prefers-color-scheme: dark)").matches;
         const theme = stored === "light" || stored === "dark" ? stored : system ? "dark" : "light";
         document.documentElement.dataset.theme = theme;
-        document.documentElement.dataset.gate = localStorage.getItem("smena.role") ? "off" : "on";
+        document.documentElement.dataset.gate = "off";
         if (localStorage.getItem("smena.sidebar.v1") === "compact") {
           document.documentElement.dataset.sidebar = "compact";
         }
       } catch {
-        document.documentElement.dataset.gate = "on";
+        document.documentElement.dataset.gate = "off";
       }
     })();
   </script>
   <link rel="preload" href="assets/fonts/golos-400.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/golos-600.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="app.css?v=63">
+  <link rel="stylesheet" href="app.css?v=70">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" width="0" height="0">
@@ -52,16 +52,23 @@
     <div class="gate-main auth-main">
       <div class="gate-intro">
         <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Смена · ВХОД ПО ПАРОЛЮ</span>
-        <h1 id="password-title"><span>Введите</span><span>пароль</span></h1>
-        <p class="gate-date">Пароль открывает обе роли и все разделы приложения.</p>
+        <h1 id="password-title"><span>Вход</span><span>в Смену</span></h1>
+        <p class="gate-date">Войдите под своей учётной записью. Роль назначает владелец. <span id="local-export"></span></p>
       </div>
-      <form class="auth-card" id="password-form" autocomplete="on">
+      <form class="auth-card" id="project-form" hidden>
+        <div class="field full"><label for="project-url">Project URL</label><input id="project-url" required placeholder="https://….supabase.co" autocomplete="off"></div>
+        <div class="field full"><label for="project-key">Publishable key</label><input id="project-key" autocomplete="off" required placeholder="sb_publishable_…"></div>
+        <p class="auth-error" id="project-error" role="alert"></p>
+        <button class="btn auth-submit">Подключить проект</button>
+      </form>
+      <form class="auth-card" id="password-form" hidden autocomplete="on">
         <div class="field full">
-          <label for="app-password">Пароль для пульта и техника</label>
-          <input id="app-password" name="password" type="password" inputmode="numeric" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+          <label for="app-email">Почта</label><input id="app-email" type="email" required autocomplete="username"></div>
+        <div class="field full"><label for="app-password">Пароль</label>
+          <input id="app-password" name="password" type="password"  autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
         </div>
         <p class="auth-error" id="password-error" role="alert" hidden></p>
-        <p class="auth-note">Локальная база шифруется при хранении и открывается после ввода пароля.</p>
+        <button type="button" class="btn small text" id="change-project">Сменить проект</button>
         <button class="btn auth-submit" type="submit">Войти</button>
       </form>
     </div>
@@ -150,7 +157,7 @@
             <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
             <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
           </button>
-          <button id="avatar" class="avatar" type="button" title="Сменить роль" aria-label="Сменить роль">П</button>
+          <button id="avatar" class="avatar" type="button" title="Выйти из учётной записи" aria-label="Выйти из учётной записи">П</button>
         </div>
       </header>
       <section id="view" class="view" aria-live="polite"></section>
@@ -169,12 +176,15 @@
     </header>
     <div id="body"></div>
   </dialog>
+  <dialog id="key-dialog"><form method="dialog" class="auth-card"><div class="field full"><label for="copy-password">Пароль копии · для старых данных введите прежний пароль</label><input type="password" id="copy-password" autocomplete="off" required></div><button value="ok" class="btn">Продолжить</button><button value="cancel" class="btn secondary" formnovalidate>Отмена</button></form></dialog>
+  <div id="cloud-status" class="notice" role="status" hidden></div>
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="security.js?v=62" defer></script>
-  <script src="assets/ocr/tesseract.min.js?v=62" defer></script>
-  <script src="assets/ocr/importer.js?v=62" defer></script>
-  <script src="app.js?v=63" defer></script>
-  <script src="ui.js?v=62" defer></script>
+  <script src="supabase.js?v=70" defer></script>
+  <script src="project.js?v=71" defer></script>
+  <script src="cloud.js?v=70" defer></script>
+  <script src="security.js?v=70" defer></script>
+  <script src="app.js?v=70" defer></script>
+  <script src="ui.js?v=70" defer></script>
 </body>
 </html>
