@@ -25,7 +25,7 @@
   </script>
   <link rel="preload" href="assets/fonts/golos-400.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/golos-600.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="app.css?v=73">
+  <link rel="stylesheet" href="app.css?v=74">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" width="0" height="0">
@@ -134,17 +134,16 @@
             <button id="back-view" class="toolbar-history" type="button" aria-label="Назад" title="Назад" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
             <button id="forward-view" class="toolbar-history" type="button" aria-label="Вперёд" title="Вперёд" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
           </div>
+          <div id="toolbar-actions" class="toolbar-actions" hidden>
+            <button type="button" class="toolbar-action" data-act="new-object"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Добавить объект</span></button>
+            <button type="button" class="toolbar-action" data-act="import-screenshot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m5 17 4-4 3 3 2-2 5 4"/></svg><span>Импорт скриншота</span></button>
+          </div>
           <label class="search">
             <svg class="icon" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4 4"/></svg>
             <input id="search" type="search" placeholder="Адрес или пультовый номер" aria-label="Поиск">
           </label>
           <button id="refresh-view" class="toolbar-refresh" type="button" aria-label="Обновить список" title="Обновить"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.7-2L20 12M4 12l2.8 5a7 7 0 0 0 11.7-2"/></svg></button>
         </div>
-        <nav id="top-nav" class="top-nav" aria-label="Быстрые разделы">
-          <button type="button" data-top-page="tasks" aria-current="page">Задачи</button>
-          <button type="button" data-top-page="archive">Архив</button>
-          <button type="button" data-top-page="directory">Справочник</button>
-        </nav>
       </header>
       <section id="view" class="view" aria-live="polite"></section>
     </main>
@@ -166,11 +165,11 @@
   <div id="cloud-status" class="notice" role="status" hidden></div>
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="supabase.js?v=73" defer></script>
-  <script src="project.js?v=73" defer></script>
-  <script src="cloud.js?v=73" defer></script>
-  <script src="security.js?v=73" defer></script>
-  <script src="app.js?v=73" defer></script>
-  <script src="ui.js?v=73" defer></script>
+  <script src="supabase.js?v=74" defer></script>
+  <script src="project.js?v=74" defer></script>
+  <script src="cloud.js?v=74" defer></script>
+  <script src="security.js?v=74" defer></script>
+  <script src="app.js?v=74" defer></script>
+  <script src="ui.js?v=74" defer></script>
 </body>
 </html>
