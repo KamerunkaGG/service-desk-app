@@ -3548,8 +3548,8 @@ main::before { display:none; }
 .toolbar-history .icon{width:19px;height:19px}
 .toolbar-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}
 .toolbar-actions[hidden]{display:none!important}
-.toolbar-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:6px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink-soft);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
-.toolbar-action:hover{border-color:var(--line);background:var(--surface);color:var(--ink)}
+.toolbar-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:none;cursor:pointer}
+.toolbar-action:hover{border-color:var(--accent);background:var(--surface-2);color:var(--ink)}
 .toolbar-action .icon{width:17px;height:17px;color:var(--ink-muted)}
 .top .search{flex:1;min-width:140px;width:auto}
 @media(max-width:1099px){.top{gap:5px;padding:7px 10px}.topright{width:100%;margin:0;gap:5px}.history-controls{gap:3px}.toolbar-history{width:34px;height:40px;flex-basis:34px}.toolbar-actions{display:none!important}}
@@ -3569,9 +3569,34 @@ main::before { display:none; }
 .archive-toolbar .archive-date input{width:132px;min-height:28px;font-size:11px}
 .archive-toolbar .archive-sort{grid-area:sort;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-width:138px;margin:0;padding-left:12px;border-left:1px solid var(--line);font-size:11px}
 .archive-toolbar .archive-sort select{width:100%;max-width:170px;min-height:34px;font-size:12px}
-.registry-main .registry-result{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:5px;color:var(--ink-soft);font-size:11px;line-height:1.35}
-.registry-main .registry-result b{padding-top:1px;color:var(--accent);font-size:9px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.registry-main .registry-result>span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.registry-main .registry-result{display:-webkit-box;overflow:hidden;color:var(--ink-soft);font-size:12px;line-height:1.35;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.registry-main .registry-result b,.registry-main .registry-fault b{color:var(--ink);font-weight:650}
+.registry-row.done-row{position:relative;grid-template-columns:minmax(62px,88px) minmax(0,1fr);align-items:start;padding-right:12px}
+.registry-row.done-row .registry-panel{grid-row:auto;align-self:start;padding-top:1px}
+.registry-row.done-row .registry-state{position:absolute;top:10px;right:12px;display:block;grid-column:auto;grid-row:auto;max-width:none}
+.registry-row.done-row .registry-state .urgent-label{margin:0}
+.registry-row.done-row .registry-main{gap:4px}
+.registry-row.done-row.urgent-row .registry-main>strong{padding-right:72px}
+.registry-main .registry-date-stack{display:grid;gap:2px;margin-top:1px;color:var(--ink-muted);font-size:10px;line-height:1.3}
+.registry-main .registry-date-stack>span{font-size:10px}
+.registry-date-stack b{color:var(--ink-soft);font-weight:600}
+.directory-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:-4px 0 12px}
+.directory-actions .toolbar-action{width:100%;min-width:0;min-height:40px;padding-inline:8px}
+.view .heading{align-items:center;gap:12px;margin-bottom:14px}
+.view .heading h1{font-size:25px;line-height:1.2;letter-spacing:-.02em}
+.view .heading p{margin-top:4px;font-size:13px}
+.view .btn{min-height:38px;padding:6px 12px;border-radius:8px;font-size:12px;box-shadow:none}
+.view .btn.small{min-height:32px;padding:4px 10px;font-size:11px}
+.directory-registry,.registry-list,.registry-detail{border-radius:10px}
+.directory-toolbar{min-height:36px;margin:10px 0;color:var(--ink-soft);font-size:12px}
+.directory-toolbar label{gap:7px}
+.directory-toolbar select,.archive-toolbar .archive-sort select{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;box-shadow:none}
+.archive-toolbar .archive-sort select{min-height:34px}
+@media(max-width:720px){
+ .view .heading{flex-direction:row;align-items:center;gap:8px}
+ .view .heading h1{font-size:22px}
+ .directory-actions .toolbar-action{min-height:38px;font-size:11px}
+}
 @media(max-width:720px){
  .directory-head{display:none}
  .directory-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
