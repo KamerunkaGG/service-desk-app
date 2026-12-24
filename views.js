@@ -19,6 +19,7 @@
     const directoryNormalize = app.helpers.directoryNormalize;
     const archiveRangeMessage = app.helpers.archiveRangeMessage;
     const visible = app.helpers.visible;
+    const urgentTasksEnabled = app.helpers.urgentTasksEnabled;
 
     const compactDate = new Intl.DateTimeFormat("ru-RU", {
       day: "numeric",
@@ -161,7 +162,7 @@
     }
 
     function metrics(items) {
-      return `<div class="metrics">${items
+      return `<div class="metrics" data-count="${items.length}">${items
         .map(
           (item) => `<${item.action ? "button" : "div"} class="metric${item.active ? " is-active" : ""}${item.kind ? " metric--" + item.kind : ""}"
             ${item.action ? `type="button" data-task-filter="${item.action}" aria-pressed="${item.active ? "true" : "false"}"` : ""}>
@@ -278,6 +279,7 @@
     }
 
     function tasksPage() {
+      const urgentEnabled = urgentTasksEnabled();
       const all = app.db.tasks.filter((task) => !task.deletedAt && task.status !== "done" && app.helpers.matches(task));
       const counts = {
         urgent: all.filter((task) => task.urgent).length,
@@ -285,11 +287,12 @@
         overdue: all.filter((task) => late(task)).length,
         extension: all.filter((task) => task.extension && task.extension.status === "pending").length
       };
+      const activeFilter = !urgentEnabled && (app.taskFilter === "urgent" || app.taskFilter === "overdue") ? "all" : app.taskFilter;
       let shown = all;
-      if (app.taskFilter === "urgent") shown = all.filter((task) => task.urgent);
-      else if (app.taskFilter === "work") shown = all.filter((task) => task.status === "work");
-      else if (app.taskFilter === "overdue") shown = all.filter((task) => late(task));
-      else if (app.taskFilter === "extension") shown = all.filter((task) => task.extension && task.extension.status === "pending");
+      if (activeFilter === "urgent") shown = all.filter((task) => task.urgent);
+      else if (activeFilter === "work") shown = all.filter((task) => task.status === "work");
+      else if (activeFilter === "overdue") shown = all.filter((task) => late(task));
+      else if (activeFilter === "extension") shown = all.filter((task) => task.extension && task.extension.status === "pending");
       shown = shown.slice().sort(
         (a, b) =>
           Number(!!late(b)) - Number(!!late(a)) ||
@@ -297,24 +300,29 @@
           (a.dueAt ? new Date(a.dueAt).getTime() : Infinity) - (b.dueAt ? new Date(b.dueAt).getTime() : Infinity) ||
           new Date(b.createdAt) - new Date(a.createdAt)
       );
-      const filterLabel = { all: "Все активные", urgent: "Срочные", work: "В работе", overdue: "Просроченные", extension: "Запросы продления" }[app.taskFilter] || "Все активные";
+      const filterLabel = { all: "Все активные", urgent: "Срочные", work: "В работе", overdue: "Просроченные", extension: "Запросы продления" }[activeFilter] || "Все активные";
       const head = heading(
         "Задачи",
         "Активные обращения, сроки и контакты объектов.",
         app.role === "console" ? `<button type="button" class="btn" data-act="new-task">${icon("plus")}Новая задача</button>` : "",
         "Диспетчерская"
       );
+      const countItems = [
+        { label: "Активные", value: all.length, hint: "Новые и в работе", action: "all", active: activeFilter === "all" },
+        { label: "В работе", value: counts.work, hint: "Взяты техником", action: "work", active: activeFilter === "work", kind: "work" }
+      ];
+      if (urgentEnabled) {
+        countItems.push(
+          { label: "Просрочено", value: counts.overdue, hint: "Срок истёк", action: "overdue", active: activeFilter === "overdue", kind: "danger" },
+          { label: "Срочные", value: counts.urgent, hint: "Высокий приоритет", action: "urgent", active: activeFilter === "urgent", kind: "danger" }
+        );
+      }
       return `${head}
-        ${metrics([
-          { label: "Активные", value: all.length, hint: "Новые и в работе", action: "all", active: app.taskFilter === "all" },
-          { label: "В работе", value: counts.work, hint: "Взяты техником", action: "work", active: app.taskFilter === "work", kind: "work" },
-          { label: "Просрочено", value: counts.overdue, hint: "Срок истёк", action: "overdue", active: app.taskFilter === "overdue", kind: "danger" },
-          { label: "Срочные", value: counts.urgent, hint: "Высокий приоритет", action: "urgent", active: app.taskFilter === "urgent", kind: "danger" }
-        ])}
+        ${metrics(countItems)}
         ${attentionBar(counts.extension)}
         <div class="result-bar">
           <span class="result-current">${filterLabel}<b>${shown.length}</b></span>
-          ${app.taskFilter !== "all" ? `<button type="button" class="btn small text" data-task-filter="all">Сбросить фильтр</button>` : ""}
+          ${activeFilter !== "all" ? `<button type="button" class="btn small text" data-task-filter="all">Сбросить фильтр</button>` : ""}
         </div>
         ${registry(shown, false)}`;
     }
@@ -345,6 +353,7 @@
     }
 
     function techPage() {
+      const urgentEnabled = urgentTasksEnabled();
       const all = app.db.tasks.filter((task) => !task.deletedAt && task.status !== "done" && app.helpers.matches(task));
       const available = all.filter((task) => task.status === "new").sort(
         (a, b) => Number(!!b.urgent) - Number(!!a.urgent) || new Date(a.createdAt) - new Date(b.createdAt)
@@ -352,20 +361,23 @@
       const work = all.filter((task) => task.status === "work").sort(
         (a, b) => Number(!!late(b)) - Number(!!late(a)) || new Date(a.takenAt || a.createdAt) - new Date(b.takenAt || b.createdAt)
       );
-      const urgent = all.filter((task) => task.urgent).length;
-      const overdue = all.filter((task) => late(task)).length;
+      const countItems = [
+        { label: "Доступно", value: available.length, hint: "Можно взять", kind: "work" },
+        { label: "В работе", value: work.length, hint: "Открытые задачи" }
+      ];
+      if (urgentEnabled) {
+        countItems.push(
+          { label: "Срочные", value: all.filter((task) => task.urgent).length, hint: "Высокий приоритет", kind: "danger" },
+          { label: "Просрочено", value: all.filter((task) => late(task)).length, hint: "Требуют внимания", kind: "danger" }
+        );
+      }
       return `${heading(
         "Доска техника",
         "Доступные задачи и работа в процессе. Данные обновляются автоматически.",
         "",
         "Смена"
       )}
-        ${metrics([
-          { label: "Доступно", value: available.length, hint: "Можно взять", kind: "work" },
-          { label: "В работе", value: work.length, hint: "Открытые задачи" },
-          { label: "Срочные", value: urgent, hint: "Высокий приоритет", kind: "danger" },
-          { label: "Просрочено", value: overdue, hint: "Требуют внимания", kind: "danger" }
-        ])}
+        ${metrics(countItems)}
         <div class="board">
           <section class="board-column" aria-labelledby="board-available">
             <header class="board-column-head"><div><span class="board-kicker">Очередь</span><h2 id="board-available">Доступные</h2></div><span class="list-count">${available.length}</span></header>

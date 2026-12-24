@@ -246,7 +246,7 @@ function animationsEnabled(){return localStorage.getItem(ANIMATION_KEY)!=="off"}
 function featureEnabled(key){return key===URGENT_TASKS_KEY?shared.urgent:shared.deadlines}
 function urgentTasksEnabled(){return featureEnabled(URGENT_TASKS_KEY)}
 function deadlinesEnabled(){return featureEnabled(DEADLINES_KEY)}
-async function setFeatureEnabled(key,enabled){if(role!=="console")return;try{await save("edit",{...shared,[key===URGENT_TASKS_KEY?"urgent":"deadlines"]:enabled})}catch(e){notify(e.message)}render()}
+async function setFeatureEnabled(key,enabled){if(role!=="console")return;try{await save("edit",{...shared,[key===URGENT_TASKS_KEY?"urgent":"deadlines"]:enabled});if(!enabled&&key===URGENT_TASKS_KEY&&(taskFilter==="urgent"||taskFilter==="overdue"))taskFilter="all"}catch(e){notify(e.message)}render()}
 function setAnimationsEnabled(enabled){try{localStorage.setItem(ANIMATION_KEY,enabled?"on":"off")}catch{notify("Не удалось сохранить настройку анимации.");return}render()}
 function objectMatchKey(o){return new Set([o.panel,...(o.aliases||[]).map(a=>a.number)].filter(Boolean).map(x=>String(x).trim().toLocaleLowerCase("ru-RU")))}
 function stableMergeValue(value){if(Array.isArray(value))return value.map(stableMergeValue);if(value&&typeof value==="object"){let out={};for(const key of Object.keys(value).sort()){const item=value[key];if(item===undefined||item===null&&["deletedAt","dueAt","takenAt","completedAt","phoneSnapshot","result","comment","extension"].includes(key))continue;out[key]=stableMergeValue(item)}return out}return value}

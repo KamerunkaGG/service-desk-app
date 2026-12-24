@@ -1058,6 +1058,9 @@ textarea::placeholder {
   background: var(--surface);
   overflow: hidden;
 }
+.metrics[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .metric {
   display: flex;
   flex-direction: column;
@@ -4366,6 +4369,12 @@ html[data-work-animation="on"] .badge--work .badge-dot {
   }
   .metrics {
     grid-template-columns: 1fr;
+  }
+  .metrics[data-count="2"] {
+    grid-template-columns: 1fr;
+  }
+  .metrics[data-count="2"] .metric:first-child {
+    border-bottom: 1px solid var(--line);
   }
   .metric {
     border-right: 0;
