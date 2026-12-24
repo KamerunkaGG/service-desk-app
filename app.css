@@ -777,10 +777,11 @@ textarea::placeholder {
 }
 .contact-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
-    "phone name remove"
-    "position position position";
+    "phone name"
+    "position position"
+    "remove remove";
   gap: 8px;
   align-items: center;
 }
@@ -795,6 +796,7 @@ textarea::placeholder {
 }
 .contact-row .contact-remove {
   grid-area: remove;
+  justify-self: end;
   align-self: center;
 }
 .contact-row input {
@@ -807,11 +809,7 @@ textarea::placeholder {
 }
 .contact-row input[type="tel"],
 .ocr-contact-row input[type="tel"] {
-  min-width: calc(12ch + 20px);
-}
-.contact-row input[name="contactName"],
-.ocr-contact-row input[name="ocrName"] {
-  min-width: 12em;
+  min-width: min(calc(12ch + 20px), 100%);
 }
 .contact-row input:focus {
   outline: none;
@@ -3666,7 +3664,7 @@ dialog {
 .ocr-contact-row,
 .ocr-import-contact-list .ocr-contact-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 7px;
   border: 1px solid var(--line);
@@ -3682,6 +3680,7 @@ dialog {
   min-width: 0;
 }
 .ocr-contact-remove {
+  justify-self: start;
   align-self: center;
 }
 .ocr-import-contact-list {
@@ -4146,16 +4145,6 @@ html[data-work-animation="on"] .badge--work .badge-dot {
   }
   .setting-control {
     justify-content: flex-start;
-  }
-  .contact-row {
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "phone name"
-      "position position"
-      "remove remove";
-  }
-  .contact-row .contact-remove {
-    justify-self: start;
   }
   .form {
     grid-template-columns: 1fr;
