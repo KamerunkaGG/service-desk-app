@@ -809,6 +809,10 @@ textarea::placeholder {
 .ocr-contact-row input[type="tel"] {
   min-width: calc(12ch + 20px);
 }
+.contact-row input[name="contactName"],
+.ocr-contact-row input[name="ocrName"] {
+  min-width: 12em;
+}
 .contact-row input:focus {
   outline: none;
   border-color: var(--accent);
@@ -4339,6 +4343,17 @@ html[data-work-animation="on"] .badge--work .badge-dot {
 @media (max-width: 380px) {
   .nav-label {
     font-size: 8.5px;
+  }
+  .contact-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "phone"
+      "name"
+      "position"
+      "remove";
+  }
+  .contact-row .contact-remove {
+    justify-self: start;
   }
   .task-row {
     grid-template-columns: 1fr 14px;
