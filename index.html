@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="ru" data-theme="light" data-locked="on">
+<html lang="ru" data-theme="light" data-locked="on" data-gate="off">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#F1EEE7">
-  <meta name="description" content="Задачи, объекты и история">
-  <title>Смена — задачи и объекты</title>
+  <meta name="theme-color" content="#f3f5f4">
+  <meta name="description" content="Смена — диспетчерская служба: задачи, объекты и история обслуживания.">
+  <title>Смена — диспетчерская служба</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <script>
     (() => {
       try {
@@ -25,151 +26,250 @@
   </script>
   <link rel="preload" href="assets/fonts/golos-400.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/golos-600.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="app.css?v=75">
+  <link rel="stylesheet" href="app.css?v=80">
 </head>
 <body>
+  <a class="skip-link" href="#view">Перейти к содержимому</a>
+
   <svg class="svg-sprite" aria-hidden="true" width="0" height="0">
-    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M16.8 7.1c-.9-1.1-2.3-1.8-4-1.8-2.3 0-4 1.2-4 3 0 4.5 8.4 2.2 8.4 7.6 0 2.3-2.1 3.9-5 3.9-2.2 0-4.1-.8-5.2-2.3"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M17.4 7.3c-1-1.2-2.5-1.9-4.4-1.9-2.6 0-4.5 1.4-4.5 3.4 0 5 8.8 2.4 8.8 8.1 0 2.5-2.3 4.2-5.5 4.2-2.4 0-4.5-.9-5.7-2.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4.8 5.8h14.4l1.5 8.4v4.1a1 1 0 0 1-1 1H4.3a1 1 0 0 1-1-1v-4.1l1.5-8.4Z"/><path d="M3.5 14.2h4.1l1.2 2h6.4l1.2-2h4.1"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M4 8.5h16v10.1a1.4 1.4 0 0 1-1.4 1.4H5.4A1.4 1.4 0 0 1 4 18.6V8.5Z"/><path d="M3 4h18v4.5H3zM9.5 13h5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v13H7.5A2.5 2.5 0 0 1 5 17.5v-13Z"/><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H19M9 8h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="1.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 4.5-4 4 3.5 3-2.5 4.5 3.5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M7.1 3.8 9.6 8 8 9.6a14.7 14.7 0 0 0 6.4 6.4l1.6-1.6 4.2 2.5-.7 2.4a2 2 0 0 1-2.1 1.4C10.9 20.1 3.9 13.1 3.3 6.6a2 2 0 0 1 1.4-2.1l2.4-.7Z"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4L4 9M4 5v4h4M4 13a8 8 0 0 0 14.7 4L20 15m0 4v-4h-4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.3l3.4 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.3 4.3L19 7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9 4 7.5 20M16.5 4 15 20M4 9h16M3 15h16"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M15 4.5v15M18 8.5h.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a4.5 4.5 0 0 0-5.8 5.8L4 17l3 3 4.7-4.7a4.5 4.5 0 0 0 5.8-5.8l-2.6 2.6-2.9-.3-.3-2.9 2.8-2.4Z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6Z"/></symbol>
-    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
-    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a4.5 4.5 0 0 0-5.8 5.8L4 17l3 3 4.7-4.7a4.5 4.5 0 0 0 5.8-5.8l-2.6 2.6-2.9-.3-.3-2.9 2.8-2.4Z"/></symbol>
-    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-log-out" viewBox="0 0 24 24"><path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10M15 8l4 4-4 4M9 12h10"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 19h16"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M7 7l1 13h8l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.3 7.7-8 9-4.7-1.3-8-4.5-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5M12 17.5v.1"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M9 5H5.5A1.5 1.5 0 0 0 4 6.5v12A1.5 1.5 0 0 0 5.5 20h12a1.5 1.5 0 0 0 1.5-1.5V14"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.3 5.7M4 5v6h6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16v4ZM13.5 6.5l4 4"/></symbol>
+    <symbol id="i-panel-left" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M9 4.5v15"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
   </svg>
 
   <section class="password-gate" id="password-gate" aria-labelledby="password-title">
-    <header class="gate-top">
-      <div class="brand brand--gate" aria-label="Смена">
+    <div class="auth-aside">
+      <div class="brand brand--inverse" aria-label="Смена">
         <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
         <span class="brand-word">смена</span>
       </div>
-    </header>
-    <div class="gate-main auth-main">
-      <div class="gate-intro">
-        <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Смена · ВХОД ПО ПАРОЛЮ</span>
-        <h1 id="password-title"><span>Вход</span><span>в Смену</span></h1>
-        <p class="gate-date">Введите общий пароль, затем выберите роль. <span id="local-export"></span></p>
+      <div class="auth-promo">
+        <p class="eyebrow">Диспетчерская служба</p>
+        <h1 id="password-title">Смена</h1>
+        <p class="auth-lead">Единое рабочее пространство для заявок, объектов и истории обслуживания.</p>
+        <ul class="auth-points">
+          <li><span>01</span>Оперативный список задач и сроков</li>
+          <li><span>02</span>Справочник объектов с контактами</li>
+          <li><span>03</span>Архив работ и резервные копии</li>
+        </ul>
       </div>
-      <form class="auth-card" id="project-form" hidden>
-        <div class="field full"><label for="project-url">Project URL</label><input id="project-url" required placeholder="https://….supabase.co" autocomplete="off"></div>
-        <div class="field full"><label for="project-key">Publishable key</label><input id="project-key" autocomplete="off" required placeholder="sb_publishable_…"></div>
-        <p class="auth-error" id="project-error" role="alert"></p>
-        <button class="btn auth-submit">Подключить проект</button>
-      </form>
-      <form class="auth-card" id="password-form" hidden autocomplete="on">
-        <div class="field full">
-          <label for="app-password">Пароль</label>
-          <input id="app-password" name="password" type="password"  autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+      <div class="auth-aside-foot">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>Общая база команды · защищённый сеанс</span>
+      </div>
+    </div>
+    <div class="auth-main">
+      <div class="auth-panel">
+        <div class="brand brand--mobile" aria-label="Смена">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
+          <span class="brand-word">смена</span>
         </div>
-        <p class="auth-error" id="password-error" role="alert" hidden></p>
-        <button type="button" class="btn small text" id="change-project">Сменить проект</button>
-        <button class="btn auth-submit" type="submit">Войти</button>
-      </form>
+        <div class="auth-heading">
+          <p class="eyebrow">Вход</p>
+          <h2>Продолжить работу</h2>
+          <p class="auth-description">Введите общий пароль, затем выберите роль. <span id="local-export"></span></p>
+        </div>
+        <form class="auth-form" id="project-form" hidden>
+          <div class="field full"><label for="project-url">Project URL</label><input id="project-url" required placeholder="https://….supabase.co" autocomplete="off"></div>
+          <div class="field full"><label for="project-key">Publishable key</label><input id="project-key" autocomplete="off" required placeholder="sb_publishable_…"></div>
+          <p class="form-message form-message--error" id="project-error" role="alert"></p>
+          <button class="btn">Подключить проект</button>
+        </form>
+        <form class="auth-form" id="password-form" hidden autocomplete="on">
+          <div class="field full">
+            <label for="app-password">Пароль смены</label>
+            <input type="password" id="app-password" autocomplete="current-password" required placeholder="Введите пароль">
+          </div>
+          <p class="form-message form-message--error" id="password-error" role="alert"></p>
+          <button class="btn auth-submit" type="submit">Войти в смену</button>
+        </form>
+        <div class="auth-help">
+          <p>Доступ выдаёт старший смены. Если пароль утерян, обратитесь к администратору.</p>
+          <button type="button" class="btn small text" id="change-project" hidden>Подключить другой проект</button>
+        </div>
+      </div>
+      <p class="auth-legal">Данные хранятся в общей базе Supabase. Сеанс действует в текущей вкладке.</p>
     </div>
   </section>
-  <section class="role-gate" id="role-gate" aria-labelledby="gate-title">
-    <header class="gate-top">
-      <div class="brand brand--gate" aria-label="Смена">
+
+  <section class="role-gate" id="role-gate" aria-labelledby="gate-title" aria-hidden="true">
+    <div class="auth-aside role-aside">
+      <div class="brand brand--inverse" aria-label="Смена">
         <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
         <span class="brand-word">смена</span>
       </div>
-    </header>
-    <div class="gate-main">
-      <div class="gate-intro">
-        <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Смена · <span id="gate-date">08.12</span></span>
-        <h1 id="gate-title"><span>Выберите</span><span>роль</span></h1>
-        <p class="gate-date" id="gate-longdate">Вторник, 8 декабря</p>
+      <div class="role-aside-copy">
+        <p class="eyebrow">Рабочая смена</p>
+        <p class="gate-date" id="gate-longdate">Сегодня</p>
+        <p class="role-aside-note">Выберите режим работы. Права определяет администратор, интерфейс показывает только доступные действия.</p>
       </div>
-      <div class="gate-options">
-        <button class="gate-role" type="button" data-gate-role="console">
-          <span class="gate-role-top">
-            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg></span>
-            <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
-          </span>
-          <span class="gate-role-bottom">
+      <div class="auth-aside-foot"><span class="live-dot" aria-hidden="true"></span><span>Смена открыта · <span id="gate-date">—</span></span></div>
+    </div>
+    <div class="auth-main">
+      <div class="role-panel">
+        <div class="brand brand--mobile" aria-label="Смена">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
+          <span class="brand-word">смена</span>
+        </div>
+        <div class="auth-heading">
+          <p class="eyebrow">Выбор роли</p>
+          <h2 id="gate-title">Как вы работаете?</h2>
+          <p class="auth-description">Пульт принимает заявки и управляет базой. Техник выполняет работы на объектах.</p>
+        </div>
+        <div class="gate-options">
+          <button type="button" class="gate-role" data-gate-role="console">
+            <span class="gate-role-top">
+              <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg></span>
+              <span class="gate-kind">Диспетчерская</span>
+              <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
+            </span>
             <span class="gate-role-name">Пульт</span>
-            <span class="gate-kind">Диспетчер</span>
-          </span>
-        </button>
-        <button class="gate-role" type="button" data-gate-role="tech">
-          <span class="gate-role-top">
-            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg></span>
-            <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
-          </span>
-          <span class="gate-role-bottom">
+            <span class="gate-role-copy">Заявки, справочник, сроки, продления и архив.</span>
+            <span class="gate-permissions">Создание задач · объекты · контроль сроков</span>
+            <kbd class="gate-key">1</kbd>
+          </button>
+          <button type="button" class="gate-role" data-gate-role="tech">
+            <span class="gate-role-top">
+              <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg></span>
+              <span class="gate-kind">Выездная работа</span>
+              <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
+            </span>
             <span class="gate-role-name">Техник</span>
-            <span class="gate-kind">Исполнитель</span>
-          </span>
-        </button>
+            <span class="gate-role-copy">Доступные задачи, взятие в работу, завершение и продление.</span>
+            <span class="gate-permissions">Доска задач · контакты · отчёты</span>
+            <kbd class="gate-key">2</kbd>
+          </button>
+        </div>
+        <p class="gate-hint">Роль можно сменить в верхней панели, если администратор разрешил оба режима.</p>
       </div>
     </div>
   </section>
 
-  <div class="shell">
-    <aside class="side">
-      <div class="sidebar-caption">РАЗДЕЛЫ</div>
-      <div class="roles" role="group" aria-label="Роль">
-        <button class="role on" type="button" data-role="console" aria-label="Пульт" title="Пульт">
-          <svg class="icon role-icon" aria-hidden="true"><use href="#i-radio"></use></svg>
-          <span class="role-label">Пульт</span>
-        </button>
-        <button class="role" type="button" data-role="tech" aria-label="Техник" title="Техник">
-          <svg class="icon role-icon" aria-hidden="true"><use href="#i-wrench"></use></svg>
-          <span class="role-label">Техник</span>
+  <div class="shell" inert>
+    <aside class="side" id="sidebar" aria-label="Основная навигация">
+      <div class="side-top">
+        <div class="brand brand--sidebar" aria-label="Смена">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
+          <span class="brand-word">смена</span>
+        </div>
+        <span class="side-caption">Диспетчерская</span>
+      </div>
+      <div class="side-role">
+        <span class="side-label">Режим работы</span>
+        <div class="roles" role="group" aria-label="Роль">
+          <button type="button" class="role" data-role="console" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg><span>Пульт</span></button>
+          <button type="button" class="role" data-role="tech" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg><span>Техник</span></button>
+        </div>
+      </div>
+      <div class="side-nav">
+        <span class="side-label">Рабочее пространство</span>
+        <nav id="nav" aria-label="Разделы"></nav>
+      </div>
+      <div class="side-foot">
+        <div class="side-status"><span class="live-dot" aria-hidden="true"></span><span>Данные команды</span></div>
+        <button type="button" class="side-collapse" data-side-toggle aria-label="Свернуть меню" title="Свернуть меню">
+          <svg class="icon" aria-hidden="true"><use href="#i-panel-left"></use></svg>
+          <span>Свернуть</span>
         </button>
       </div>
-      <button id="avatar" class="mobile-role" type="button" title="Сменить роль" aria-label="Сменить роль"></button>
-      <nav id="nav" aria-label="Разделы"></nav>
-      <button class="side-toggle" type="button" data-side-toggle aria-controls="nav" aria-expanded="true" aria-label="Свернуть меню" title="Свернуть меню">
-        <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
-        <span class="side-toggle-label">Свернуть</span>
-      </button>
     </aside>
 
-    <main>
-      <header class="top">
-        <div class="topright">
-          <div class="history-controls" role="group" aria-label="История разделов">
-            <button id="back-view" class="toolbar-history" type="button" aria-label="Назад" title="Назад" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
-            <button id="forward-view" class="toolbar-history" type="button" aria-label="Вперёд" title="Вперёд" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
-          </div>
-          <div id="toolbar-actions" class="toolbar-actions" hidden>
-            <button type="button" class="toolbar-action" data-act="new-object"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Добавить объект</span></button>
-            <button type="button" class="toolbar-action" data-act="import-screenshot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m5 17 4-4 3 3 2-2 5 4"/></svg><span>Импорт скриншота</span></button>
+    <div class="workspace">
+      <header class="app-bar">
+        <div class="top-context">
+          <span id="top-eyebrow">Смена</span>
+          <strong id="top-title">Задачи</strong>
+        </div>
+        <div class="app-bar-actions">
+          <div class="history-controls" aria-label="История переходов">
+            <button type="button" class="icon-btn" id="back-view" aria-label="Назад" title="Назад"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
+            <button type="button" class="icon-btn" id="forward-view" aria-label="Вперёд" title="Вперёд"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
           </div>
           <label class="search">
-            <svg class="icon" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4 4"/></svg>
-            <input id="search" type="search" placeholder="Адрес или пультовый номер" aria-label="Поиск">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+            <input id="search" type="search" autocomplete="off" placeholder="Поиск по разделу">
+            <kbd>Ctrl K</kbd>
           </label>
-          <button id="refresh-view" class="toolbar-refresh" type="button" aria-label="Обновить список" title="Обновить"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.7-2L20 12M4 12l2.8 5a7 7 0 0 0 11.7-2"/></svg></button>
+          <button type="button" class="icon-btn" id="refresh-view" aria-label="Обновить данные" title="Обновить данные"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
+          <button type="button" class="user-chip" id="avatar" aria-label="Сменить роль" title="Сменить роль"></button>
         </div>
       </header>
-      <section id="view" class="view" aria-live="polite"></section>
-    </main>
+      <div id="cloud-status" class="cloud-status" role="status" hidden></div>
+      <main class="main" id="main-content">
+        <section id="view" class="view" aria-live="polite"></section>
+      </main>
+      <footer class="app-footer">
+        <span>Смена · диспетчерская служба</span>
+        <span id="footer-role">—</span>
+      </footer>
+    </div>
   </div>
 
   <dialog id="modal" aria-labelledby="modal-title">
-    <header>
+    <header class="modal-head">
       <div>
-        <small id="kicker"></small>
+        <p class="modal-kicker" id="kicker"></p>
         <h2 id="modal-title"></h2>
       </div>
-      <button id="close" class="x" type="button" aria-label="Закрыть">
-        <svg class="icon" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-      </button>
+      <button type="button" class="icon-btn modal-close" id="close" aria-label="Закрыть окно"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
     </header>
-    <div id="body"></div>
+    <div id="body" class="modal-body"></div>
   </dialog>
-  <dialog id="key-dialog"><form method="dialog" class="auth-card"><div class="field full"><label for="copy-password">Пароль копии · для старых данных введите прежний пароль</label><input type="password" id="copy-password" autocomplete="off" required></div><button value="ok" class="btn">Продолжить</button><button value="cancel" class="btn secondary" formnovalidate>Отмена</button></form></dialog>
-  <div id="cloud-status" class="notice" role="status" hidden></div>
-  <div id="toast" class="toast" role="status"></div>
 
-  <script src="supabase.js?v=75" defer></script>
-  <script src="project.js?v=75" defer></script>
-  <script src="cloud.js?v=75" defer></script>
-  <script src="security.js?v=75" defer></script>
-  <script src="app.js?v=75" defer></script>
-  <script src="ui.js?v=75" defer></script>
+  <dialog id="key-dialog" aria-labelledby="key-dialog-title">
+    <form method="dialog" class="key-form">
+      <h2 id="key-dialog-title">Пароль резервной копии</h2>
+      <div class="field full"><label for="copy-password">Пароль копии · для старых данных введите прежний пароль</label><input type="password" id="copy-password" autocomplete="off" required></div>
+      <div class="formactions"><button value="cancel" class="btn secondary" formnovalidate>Отмена</button><button value="ok" class="btn">Продолжить</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="supabase.js?v=80" defer></script>
+  <script src="project.js?v=80" defer></script>
+  <script src="cloud.js?v=80" defer></script>
+  <script src="security.js?v=80" defer></script>
+  <script src="views.js?v=80" defer></script>
+  <script src="app.js?v=80" defer></script>
+  <script src="ui.js?v=80" defer></script>
 </body>
 </html>

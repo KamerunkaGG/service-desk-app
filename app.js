@@ -1,8 +1,41 @@
 
 (()=>{"use strict";
 const KEY="smena.dispatch.v1",UI_SCALE_KEY="smena.uiScale.v1",SHUNT_FAULT="Подрабатывает шлейф",faults=["НРТ","ПС в тревоге","Не могут сдать под охрану",SHUNT_FAULT,"Не работает КТС брелок"],faultSummaryDefaults=["НРТ","ПС в тревоге","Не могут сдать под охрану",SHUNT_FAULT,"КТС"],results=["Заменил датчик Astra 8","Заменил датчик КРС","Заменил считыватель ключа","Заменил комплект Astra R","Заменил датчик Astra 7","Заменил датчик Astra 621","Свой вариант"];
-const TRASH_TTL=30*24*60*60*1000,LOCAL_STORAGE_ESTIMATE=5*1024*1024; let db={version:1,objects:[],tasks:[],events:[]},secureKey=null,persistenceBusy=0,appUnlocked=false,uiScale=readScale(),role="console",page=role==="console"?"tasks":"board",picked=null,fromPage="directory",q="",toastTimer,resizeTimer,taskFilter="all",archiveFilter="all",archiveSort="recent",archiveFrom="",archiveTo="",taskCountsByObject=new Map(),objectById=new Map(),selectedTaskId=null,registryPage=0,objectHistoryPage=0,historyObjectId=null;
+const TRASH_TTL=30*24*60*60*1000,LOCAL_STORAGE_ESTIMATE=5*1024*1024; let db={version:1,objects:[],tasks:[],events:[]},secureKey=null,persistenceBusy=0,appUnlocked=false,uiScale=readScale(),role="console",page=role==="console"?"tasks":"board",picked=null,fromPage="directory",q="",toastTimer,resizeTimer,taskFilter="all",archiveFilter="all",archiveSort="recent",archiveFrom="",archiveTo="",taskCountsByObject=new Map(),objectById=new Map(),selectedTaskId=null,registryPage=0,objectHistoryPage=0,historyObjectId=null,staffName="";
 const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),id=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2),now=()=>new Date().toISOString();
+const views = window.SmenaViews.create({
+  get db() { return db; },
+  get role() { return role; },
+  get page() { return page; },
+  set page(value) { page = value; },
+  get picked() { return picked; },
+  get q() { return q; },
+  get taskFilter() { return taskFilter; },
+  get archiveFilter() { return archiveFilter; },
+  get archiveSort() { return archiveSort; },
+  get archiveFrom() { return archiveFrom; },
+  get archiveTo() { return archiveTo; },
+  get selectedTaskId() { return selectedTaskId; },
+  get registryPage() { return registryPage; },
+  get objectHistoryPage() { return objectHistoryPage; },
+  set objectHistoryPage(value) { objectHistoryPage = value; },
+  get historyObjectId() { return historyObjectId; },
+  set historyObjectId(value) { historyObjectId = value; },
+  get directoryOffset() { return directoryOffset; },
+  set directoryOffset(value) { directoryOffset = value; },
+  get directoryQuery() { return directoryQuery; },
+  set directoryQuery(value) { directoryQuery = value; },
+  get directorySort() { return directorySort; },
+  get uiScale() { return uiScale; },
+  get staffName() { return staffName; },
+  get shared() { return shared; },
+  helpers: {
+    esc, fmt, late, obj, icon, normalizedContacts, primaryContact, taskCountForObject,
+    faultSummaryCategory, faultSummaryDefaults, directoryContains, directoryNormalize,
+    archiveRangeMessage, visible, matches, animationsEnabled, urgentTasksEnabled,
+    deadlinesEnabled, allTrash
+  }
+});
 function normalizedContacts(o){let rows;if(Array.isArray(o.contacts))rows=o.contacts;else{rows=[];if(o.phone||o.contact)rows.push({phone:o.phone||"",name:o.contact||"",position:""});if(o.owner)rows.push({phone:"",name:o.owner,position:"Хозяйственное лицо"})}return rows.filter(c=>c&&typeof c==="object").map(c=>({phone:String(c.phone||""),name:String(c.name||c.contact||""),position:String(c.position||"")})).filter(c=>c.phone||c.name||c.position).sort((a,b)=>Number(b.position.trim().toLocaleLowerCase("ru-RU")==="хозяйственное лицо")-Number(a.position.trim().toLocaleLowerCase("ru-RU")==="хозяйственное лицо"))}
 function load(raw){if(arguments.length===0)return JSON.parse(JSON.stringify(db));if(raw===null||raw===undefined)return{version:1,objects:[],tasks:[],events:[]};let x=typeof raw==="string"?JSON.parse(raw):JSON.parse(JSON.stringify(raw));if(!x||x.version!==1)throw new Error("Формат локальной базы не поддерживается.");x.objects=x.objects||[];x.tasks=x.tasks||[];x.events=x.events||[];x.objects.forEach(o=>{o.contacts=normalizedContacts(o);o.aliases=o.aliases||[]});const objectIndex=new Map(x.objects.map(o=>[o.id,o]));x.tasks.forEach(t=>{if(!Array.isArray(t.contactsSnapshot)){let o=objectIndex.get(t.objectId);t.contactsSnapshot=o?normalizedContacts(o):((t.phoneSnapshot||"")?[{phone:t.phoneSnapshot,name:"",position:""}]:[])}});return x}
 
@@ -43,8 +76,13 @@ function syncTaskToObject(t,o,events=db.events){
 function syncObjectTasks(o){for(const t of db.tasks)if(t.objectId===o.id)syncTaskToObject(t,o)}
 function syncAllTasksToObjects(data=db){const objects=new Map(data.objects.map(o=>[o.id,o]));for(const t of data.tasks){const o=objects.get(t.objectId);if(o)syncTaskToObject(t,o,data.events)}}
 function notify(s){let x=$("#toast");x.textContent=s;x.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>x.classList.remove("show"),2700)}
-function icon(name){let paths={tasks:'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/>',board:'<rect x="3.5" y="4" width="17" height="16" rx="1"/><path d="M9 4v16M15 4v16"/>',archive:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',directory:'<path d="M4 20V5h16v15M8 9h2M14 9h2M8 13h2M14 13h2M10 20v-3h4v3"/>',settings:'<path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',search:'<circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4 4"/>',phone:'<path d="M7 3.8 4.7 5c-.9.5-.9 1.8-.6 2.8 1.5 5.2 5.6 9.3 10.8 10.8 1 .3 2.3.3 2.8-.6l1.2-2.3-4-2.1-1.6 1.8a13 13 0 0 1-4.8-4.8l1.8-1.6-2.1-4z"/>',plus:'<path d="M12 5v14M5 12h14"/>',list:'<path d="M6 4h9l3 3v13H6zM15 4v4h4M9 12h6M9 16h6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',brand:'<path d="M4 7h16M4 12h11M4 17h16"/>',back:'<path d="m14 5-7 7 7 7M7 12h13"/>'};return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(paths[name]||'')+'</svg>'}
-function nav(){let items=role==="console"?[["tasks","tasks","Задачи"],["archive","archive","Архив"],["directory","directory","Справочник"],["settings","settings","Настройки"]]:[["board","board","Задачи"],["archive","archive","Архив"],["directory","directory","Справочник"],["settings","settings","Настройки"]],active=page==="object"?"directory":page,pending=db.tasks.filter(t=>!t.deletedAt&&t.status!=="done"&&t.extension&&t.extension.status==="pending").length;$("#nav").innerHTML=items.map(x=>{let short=x[0]==="directory"?"Объекты":x[0]==="settings"?"Настр.":x[2];return'<button class="nav '+(active===x[0]?"active":"")+'" aria-label="'+esc(x[2])+'" title="'+esc(x[2])+'" '+(active===x[0]?'aria-current="page" ':'')+'data-page="'+x[0]+'">'+icon(x[1])+'<span class="navlabel" data-short="'+esc(short)+'">'+x[2]+'</span>'+(x[0]==="tasks"&&pending?'<span class="count pending">'+pending+"</span>":"")+"</button>"}).join("")}function matches(t){if(!q)return true;let o=obj(t),xs=[t.panelSnapshot,t.addressSnapshot,t.fault,t.result,t.comment,...(t.contactsSnapshot||[]).flatMap(c=>[c.phone,c.name,c.position]),o&&o.panel,o&&o.address,...(o&&o.aliases||[]).map(a=>a.number),...(o?normalizedContacts(o).flatMap(c=>[c.phone,c.name,c.position]):[])];return xs.some(x=>directoryContains(x,q))}
+function icon(name) {
+  const alias = { tasks: "inbox", board: "inbox", directory: "book", back: "arrow-left", brand: "mark" };
+  const symbol = alias[name] || name;
+  return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-' + symbol + '"></use></svg>';
+}
+function nav() { $("#nav").innerHTML = views.nav(); }
+function matches(t){if(!q)return true;let o=obj(t),xs=[t.panelSnapshot,t.addressSnapshot,t.fault,t.result,t.comment,...(t.contactsSnapshot||[]).flatMap(c=>[c.phone,c.name,c.position]),o&&o.panel,o&&o.address,...(o&&o.aliases||[]).map(a=>a.number),...(o?normalizedContacts(o).flatMap(c=>[c.phone,c.name,c.position]):[])];return xs.some(x=>directoryContains(x,q))}
 let appNavTrail=[],appNavIndex=-1;
 function currentNavigation(){return {smenaNavigation:true,page,picked,fromPage,q,taskFilter,archiveFilter,archiveFrom,archiveTo,scrollY:window.scrollY}}
 function syncNavigationButtons(){const back=$("#back-view"),forward=$("#forward-view");if(back)back.disabled=appNavIndex<=0;if(forward)forward.disabled=appNavIndex<0||appNavIndex>=appNavTrail.length-1}
@@ -52,7 +90,7 @@ function resetNavigationHistory(){appNavTrail=[currentNavigation()];appNavIndex=
 function saveNavigation(){const state=currentNavigation();if(appNavIndex<0){appNavTrail=[state];appNavIndex=0}else appNavTrail[appNavIndex]=state;try{history.replaceState({...state,appNavIndex},"")}catch{}syncNavigationButtons()}
 function pushNavigation(){const state=currentNavigation();if(appNavIndex<0){appNavTrail=[state];appNavIndex=0;try{history.replaceState({...state,appNavIndex},"")}catch{}}else{appNavTrail=appNavTrail.slice(0,appNavIndex+1);appNavTrail.push(state);appNavIndex++;try{history.pushState({...state,appNavIndex},"")}catch{}}syncNavigationButtons()}
 function syncToolbarActions(){const actions=$("#toolbar-actions");if(actions)actions.hidden=role!=="console"||page!=="directory"}
-window.addEventListener("popstate",e=>{let state=e.state;if(!appUnlocked||!state||!state.smenaNavigation)return;appNavIndex=Number.isInteger(state.appNavIndex)?state.appNavIndex:Math.max(0,appNavIndex-1);appNavTrail[appNavIndex]=state;page=state.page==="tasks"||state.page==="board"?(role==="console"?"tasks":"board"):state.page;picked=state.picked||null;fromPage=state.fromPage||"directory";q=state.q||"";taskFilter=state.taskFilter==="urgent"?"urgent":"all";archiveFilter=state.archiveFilter||"all";archiveFrom=state.archiveFrom||"";archiveTo=state.archiveTo||"";selectedTaskId=null;registryPage=0;$("#search").value=q;render();window.scrollTo(0,state.scrollY||0);syncNavigationButtons()});
+window.addEventListener("popstate",e=>{let state=e.state;if(!appUnlocked||!state||!state.smenaNavigation)return;appNavIndex=Number.isInteger(state.appNavIndex)?state.appNavIndex:Math.max(0,appNavIndex-1);appNavTrail[appNavIndex]=state;page=state.page==="tasks"||state.page==="board"?(role==="console"?"tasks":"board"):state.page;picked=state.picked||null;fromPage=state.fromPage||"directory";q=state.q||"";taskFilter=["urgent","work","overdue","extension"].includes(state.taskFilter)?state.taskFilter:"all";archiveFilter=state.archiveFilter||"all";archiveFrom=state.archiveFrom||"";archiveTo=state.archiveTo||"";selectedTaskId=null;registryPage=0;$("#search").value=q;render();window.scrollTo(0,state.scrollY||0);syncNavigationButtons()});
 function rangeFor(filter){let nowDate=new Date(),start,end;if(filter==="day"){end=new Date(nowDate);end.setSeconds(0,0);start=new Date(end.getTime()-24*36e5);return{start,end:new Date(end.getTime()+1)}}let weekStart=new Date(nowDate),days=(weekStart.getDay()+6)%7;weekStart.setDate(weekStart.getDate()-days);weekStart.setHours(0,0,0,0);if(filter==="week"){start=weekStart;end=new Date(weekStart);end.setDate(end.getDate()+7);end.setHours(0,0,0,0)}else if(filter==="prevWeek"){end=new Date(weekStart);end.setHours(0,0,0,0);start=new Date(end);start.setDate(start.getDate()-7);start.setMinutes(0)}else if(filter==="month"){start=new Date(nowDate.getFullYear(),nowDate.getMonth(),1,0,0,0,0);end=new Date(nowDate.getFullYear(),nowDate.getMonth()+1,1,0,0,0,0)}else if(filter==="prevMonth"){start=new Date(nowDate.getFullYear(),nowDate.getMonth()-1,1,0,0,0,0);end=new Date(nowDate.getFullYear(),nowDate.getMonth(),1,0,0,0,0)}return{start,end}}
 function customArchiveRange(){if(!archiveFrom||!archiveTo||archiveFrom>archiveTo)return null;let start=new Date(archiveFrom+"T00:00:00"),end=new Date(archiveTo+"T00:00:00");if(Number.isNaN(start.getTime())||Number.isNaN(end.getTime()))return null;end.setDate(end.getDate()+1);return{start,end}}
 function archiveRangeMessage(){if(archiveFilter!=="custom")return"";if(!archiveFrom||!archiveTo)return"Укажите начало и конец периода.";if(archiveFrom>archiveTo)return"Начало периода позже окончания.";return""}
@@ -62,52 +100,26 @@ function primaryContact(rows){rows=(rows||[]).slice().sort((a,b)=>((b.position||
 function faultFormValue(value){value=String(value||"").trim();return value==="ОС"?"Не могут сдать под охрану":value==="ПС"?"ПС в тревоге":value}
 function faultSummaryCategory(value){value=String(value||"").trim();if(value.toLocaleUpperCase("ru-RU").includes("КТС"))return"КТС";if(value==="ОС")return"Не могут сдать под охрану";if(value==="ПС")return"ПС в тревоге";if(value.toLocaleLowerCase("ru-RU").startsWith(SHUNT_FAULT.toLocaleLowerCase("ru-RU")))return SHUNT_FAULT;return value}
 function shuntFaultDetail(value){const normalized=faultFormValue(value);if(!normalized.startsWith(SHUNT_FAULT))return"";return normalized.slice(SHUNT_FAULT.length).replace(/^\s*(?:[·:№#-]\s*)?/,"").trim()}
-function heading(t,desc,btn){return '<div class="heading"><div><h1>'+t+'</h1><p>'+desc+'</p></div>'+(btn||"")+'</div>'}
-function empty(title,desc,btn){return '<div class="empty"><div class="empty-mark">'+icon("list")+'</div><h3>'+title+'</h3><p>'+desc+'</p>'+(btn||"")+'</div>'}function archiveFilters(){let labels=[["all","Все"],["day","За сутки"],["week","Текущая неделя"],["prevWeek","Прошлая неделя"],["month","Текущий месяц"],["prevMonth","Прошлый месяц"]];return'<div class="archive-toolbar"><div class="archive-filter-group" role="group" aria-label="Период архива">'+labels.map(x=>'<button type="button" class="btn small secondary filter-chip '+(archiveFilter===x[0]?"selected":"")+'" data-archive-filter="'+x[0]+'" aria-pressed="'+(archiveFilter===x[0])+'">'+x[1]+'</button>').join("")+'</div><div class="archive-date-range"><label class="archive-date"><span>С</span><input type="date" data-archive-date="from" aria-label="Начало периода" value="'+esc(archiveFrom)+'"></label><label class="archive-date"><span>По</span><input type="date" data-archive-date="to" aria-label="Конец периода" value="'+esc(archiveTo)+'"></label></div><label class="archive-sort"><span>Сортировка</span><select data-archive-sort><option value="recent" '+(archiveSort==="recent"?'selected':'')+'>Сначала новые</option><option value="oldest" '+(archiveSort==="oldest"?'selected':'')+'>Сначала старые</option><option value="panel" '+(archiveSort==="panel"?'selected':'')+'>По номеру</option></select></label></div>'}function foot(){return ""}
-function registryRow(t,done){
- const o=obj(t),panel=o&&o.panel||t.panelSnapshot||"—",address=o&&o.address||t.addressSnapshot||"Адрес не указан",contacts=o?normalizedContacts(o):t.contactsSnapshot||[],phones=contacts.map(c=>[c.name,c.phone].filter(Boolean).join(" · ")).filter(Boolean).join(" · ");
- const due=t.dueAt?"Срок · "+fmt(t.dueAt):"Без срока",doneMeta=due;
- const result=String(t.result||"").trim(),comment=String(t.comment||"").trim(),completedWork=[result,comment].filter(Boolean).join(" · ");
- const closedDates=done?'<span class="registry-date-stack"><span><b>Создана</b> · '+esc(fmt(t.createdAt))+'</span><span><b>Закрыта</b> · '+esc(fmt(t.completedAt))+'</span></span>':"";
- return '<button type="button" class="registry-row '+(selectedTaskId===t.id?'selected ':'')+(t.urgent?'urgent-row ':'')+(done?'done-row':'')+'" data-registry-task="'+esc(t.id)+'" aria-pressed="'+(selectedTaskId===t.id)+'"><span class="registry-panel">'+esc(panel)+'</span><span class="registry-main"><strong>'+esc(address)+'</strong><span class="registry-fault"><b>Неисправность:</b> '+esc(t.fault||"Не указана")+'</span>'+(done&&completedWork?'<span class="registry-result" title="Решение: '+esc(completedWork)+'"><b>Решение:</b> '+esc(completedWork)+'</span>':"")+'<span class="registry-contact">'+esc(phones||"Контакты не указаны")+'</span>'+closedDates+'</span><span class="registry-state">'+(t.urgent?'<b class="urgent-label">СРОЧНО</b>':"")+(done?"":'<span class="registry-date '+(late(t)?'is-late':'')+'">'+esc(doneMeta)+'</span>')+'</span></button>'
-}
+function heading(title, description, actions) { return views.heading(title, description, actions); }
+function empty(title, description, action) { return views.empty(title, description, action); }
+function archiveFilters() { return ""; }
 
-function registry(ts,done){
- const size=50,max=Math.max(0,Math.ceil(ts.length/size)-1);registryPage=Math.min(registryPage,max);let rows=ts.slice(registryPage*size,(registryPage+1)*size);
- return '<div class="registry-layout"><div class="registry-list">'+(rows.length?rows.map(t=>registryRow(t,done)).join(''):empty("Нет записей",q?"Измените поисковый запрос.":"Записи появятся здесь."))+(ts.length>size?'<div class="registry-pagination"><button type="button" class="btn small secondary" data-registry-page="prev" '+(!registryPage?'disabled':'')+'>Назад</button><span>Страница '+(registryPage+1)+' из '+(max+1)+'</span><button type="button" class="btn small secondary" data-registry-page="next" '+(registryPage===max?'disabled':'')+'>Далее</button></div>':'')+'</div><aside class="registry-detail" id="registry-detail" aria-label="Подробности задачи"><p>Выберите задачу для просмотра подробностей.</p></aside></div>'
-}
-function tasksPage(){
- let all=db.tasks.filter(t=>!t.deletedAt&&t.status!=="done"&&matches(t));
- let urgent=all.filter(t=>t.urgent).length;
- let ts=all.filter(t=>taskFilter!=="urgent"||t.urgent).sort((a,b)=>Number(!!late(b))-Number(!!late(a))||Number(!!b.urgent)-Number(!!a.urgent)||new Date(b.createdAt)-new Date(a.createdAt));
- let filters=[["all","Все",all.length],["urgent","Срочные",urgent]];
- return heading("Задачи","Заявки и контакты по объектам",role==="console"?'<button class="btn" data-act="new-task">Создать задачу</button>':"")+'<div class="registry-filters" role="group" aria-label="Фильтр задач">'+filters.map(x=>'<button type="button" class="btn small secondary '+(taskFilter===x[0]?'selected':'')+'" data-task-filter="'+x[0]+'" aria-pressed="'+(taskFilter===x[0])+'">'+x[1]+' <strong>'+x[2]+'</strong></button>').join('')+'</div>'+registry(ts,false)
-}
-
-function archivePage(){let ts=visible(true),message=archiveRangeMessage();return heading("Архив","Завершённые задачи")+archiveFilters()+(message?'<p role="status">'+esc(message)+'</p>':"")+'<div class="section"><h2>Завершённые задачи</h2><span>'+ts.length+'</span></div>'+registry(ts,true)}
+function tasksPage() { return role === "console" ? views.tasksPage() : views.techPage(); }
+function archivePage() { return views.archivePage(); }
 // Directory registry: bounded DOM, stable sorting and format-tolerant search.
 let directoryOffset=0,directoryQuery="",directorySort="panel";
 function directoryNormalize(value){return String(value||"").toLocaleLowerCase("ru-RU").replace(/ё/g,"е").trim().replace(/\s+/g," ")}
 function directoryContains(value,query){let text=directoryNormalize(value),needle=directoryNormalize(query);if(text.includes(needle))return true;let digits=needle.replace(/\D/g,"");if(digits.length<4||!/^\+?[\d\s()\-]+$/.test(needle))return false;let normalize=x=>{let d=x.replace(/\D/g,"");return d.length===11&&d[0]==="8"?"7"+d.slice(1):d.length===10?"7"+d:d};return normalize(text).includes(normalize(needle))}
-function directoryPage(){
- if(directoryQuery!==q){directoryQuery=q;directoryOffset=0}
- let os=db.objects.filter(o=>!q||[o.panel,o.address,o.name,o.note,...(o.aliases||[]).map(a=>a.number),...normalizedContacts(o).flatMap(c=>[c.phone,c.name,c.position])].some(x=>directoryContains(x,q)));
- os.sort((a,b)=>Number(!!a.deleted)-Number(!!b.deleted)||String(directorySort==="address"?a.address||"":a.panel||"").localeCompare(String(directorySort==="address"?b.address||"":b.panel||""),"ru",{numeric:true}));
- let size=50;directoryOffset=Math.min(directoryOffset,Math.max(0,Math.floor((os.length-1)/size)*size));let rows=os.slice(directoryOffset,directoryOffset+size);
- let row=o=>{let note=String(o.note||"").trim(),phone=String((primaryContact(normalizedContacts(o))||{}).phone||"");return'<button type="button" class="directory-row" data-object="'+esc(o.id)+'"><span class="directory-panel">'+esc(o.panel||"—")+(o.deleted?' <span class="directory-deleted">Удалён</span>':'')+'</span><span class="directory-location"><strong class="directory-address">'+esc(o.address||o.name||"Адрес не указан")+'</strong>'+(note?'<span class="directory-note" title="'+esc(note)+'">'+esc(note)+'</span>':"")+'</span><span class="directory-contact"'+(phone?' title="'+esc(phone)+'"':'')+'>'+esc(phone||"—")+'</span><span class="directory-count">'+taskCountForObject(o.id)+'</span></button>'};
-  let mobileCommands=role==="console"&&matchMedia("(max-width:1099px)").matches?'<div class="directory-actions"><button type="button" class="toolbar-action" data-act="new-object"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Добавить объект</span></button><button type="button" class="toolbar-action" data-act="import-screenshot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m5 17 4-4 3 3 2-2 5 4"/></svg><span>Импорт скриншота</span></button></div>':"";
-  return heading("Справочник","Объекты, контакты и история обслуживания.")+mobileCommands+'<div class="directory-toolbar"><span>Найдено: '+os.length+'</span><label>Сортировка <select data-directory-sort aria-label="Сортировка объектов"><option value="panel" '+(directorySort==="panel"?"selected":"")+'>По номеру</option><option value="address" '+(directorySort==="address"?"selected":"")+'>По адресу</option></select></label></div>'+(rows.length?'<div class="directory-registry"><div class="directory-head" aria-hidden="true"><span>Пультовый №</span><span>Адрес</span><span>Телефон</span><span>Задач</span></div>'+rows.map(row).join("")+'</div>':empty(q?"Ничего не найдено":"Справочник пуст","Попробуйте найти объект по номеру, адресу или контакту."))+(os.length>size?'<div class="directory-pagination"><button type="button" class="btn secondary small" data-directory-page="prev" '+(!directoryOffset?"disabled":"")+'>Назад</button><span>'+(directoryOffset+1)+'–'+Math.min(directoryOffset+size,os.length)+' из '+os.length+'</span><button type="button" class="btn secondary small" data-directory-page="next" '+(directoryOffset+size>=os.length?"disabled":"")+'>Далее</button></div>':'')+foot()
-}
+function directoryPage() { return views.directoryPage(); }
 document.addEventListener("click",e=>{let b=e.target.closest("[data-object-history-page]");if(!b)return;objectHistoryPage=Math.max(0,objectHistoryPage+(b.dataset.objectHistoryPage==="next"?1:-1));render()});
 document.addEventListener("change",e=>{if(e.target.matches("[data-directory-sort]")){directorySort=e.target.value;directoryOffset=0;render()}});
 document.addEventListener("click",e=>{let b=e.target.closest("[data-directory-page]");if(!b)return;directoryOffset=Math.max(0,directoryOffset+(b.dataset.directoryPage==="next"?50:-50));render()});
-function eventHtml(e){let o=db.objects.find(x=>x.id===e.objectId);return '<div class="event"><div class="track"><i class="dot"></i></div><div class="eventcopy">'+esc(e.text)+'<time>'+esc(o?(o.address+" · "+fmt(e.at)):fmt(e.at))+'</time></div></div>'}
-function taskEventRow(e){return '<div class="event"><div class="track"><i class="dot"></i></div><div class="eventcopy">'+esc(e.text)+'<time>'+esc(fmt(e.at))+'</time></div></div>'}
-function objectTaskHtml(t){let o=obj(t),history=t.panelHistory||[t.panelSnapshot],panel=o&&o.panel||t.panelSnapshot;return '<article class="history-task"><div class="history-head"><div><h3>'+esc(t.fault)+(t.urgent?'<span class="urgent-label">Срочно</span>':"")+'</h3></div></div><div class="history-meta"><span>Пультовый № '+esc(panel)+'</span>'+(history.length>1?'<span>Номера задачи '+history.map(esc).join(" → ")+'</span>':"")+'<span>Создана '+esc(fmt(t.createdAt))+'</span>'+(t.completedAt?'<span>Закрыта '+esc(fmt(t.completedAt))+'</span>':"")+'</div>'+(t.status==="done"?'<div class="history-result"><strong>Выполнено:</strong> '+esc(t.result||"Не указано")+(t.comment?'<div class="history-comment">'+esc(t.comment)+'</div>':"")+'</div>':"")+'<div class="history-action"><button class="btn small secondary" data-act="details" data-id="'+t.id+'">Подробнее о задаче</button></div></article>'}
-
+function eventHtml(event) { return views.eventItem(event, true); }
+function taskEventRow(event) { return views.eventItem(event); }
+function objectTaskHtml(task) { return views.historyTask(task); }
 function detail(label,value){return '<div class="detail"><div class="dlabel">'+label+'</div><div class="dvalue">'+esc(value)+'</div></div>'}
 function contactDetail(label,rows){return '<div class="detail"><div class="dlabel">'+label+'</div><div class="dvalue">'+(rows&&rows.length?contactRowsHtml(rows):'Не указаны')+'</div></div>'}
-function objectPage(){let o=db.objects.find(x=>x.id===picked);if(!o){page="directory";return directoryPage()}if(historyObjectId!==o.id){historyObjectId=o.id;objectHistoryPage=0}let ts=db.tasks.filter(t=>t.objectId===o.id&&!t.deletedAt).sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt)),changes=db.events.filter(e=>e.objectId===o.id&&!e.taskId).sort((a,b)=>new Date(a.at)-new Date(b.at)),nums=[o.panel,...(o.aliases||[]).map(a=>a.number)],done=ts.filter(t=>t.status==="done"),contacts=normalizedContacts(o),faultCounts=new Map();for(const t of ts){let f=faultSummaryCategory(t.fault);if(f)faultCounts.set(f,(faultCounts.get(f)||0)+1)}objectHistoryPage=Math.min(objectHistoryPage,Math.max(0,Math.ceil(ts.length/50)-1));return '<button class="btn secondary back-action" data-act="back">'+icon("back")+'Назад</button>'+heading("Карточка объекта",esc(o.address||"Адрес не указан"),role==="console"?'<button class="btn secondary" data-act="edit-object" data-id="'+o.id+'">Редактировать</button>':"")+(o.deleted?'<div class="notice">Запись удалена из справочника; история сохранена.</div>':"")+'<div class="summary"><div><strong>'+esc(o.panel)+'</strong><span>Текущий номер</span></div><div><strong>'+contacts.length+'</strong><span>Контактов</span></div><div><strong>'+done.length+'</strong><span>Завершённых задач</span></div></div><div class="notice">Текущий и прежние номера: '+nums.map(esc).join(" · ")+'</div>'+contactDetail("Контакты",contacts)+detail("Примечание",o.note||"Не указано")+'<div class="section"><h2>Сводка неисправностей</h2><span>По всем номерам</span></div><div class="summary">'+[...new Set([...faultSummaryDefaults,...faultCounts.keys()])].map(f=>'<div><strong>'+(faultCounts.get(f)||0)+'</strong><span class="fault-summary-label">'+esc(f)+'</span></div>').join("")+'</div><div class="section"><h2>Хронология по адресу</h2><span>'+ts.length+' задач</span></div>'+(ts.length?'<div class="history-list">'+ts.slice(objectHistoryPage*50,objectHistoryPage*50+50).map(objectTaskHtml).join("")+'</div>'+(ts.length>50?'<div class="directory-pagination"><button class="btn small secondary" data-object-history-page="prev" '+(objectHistoryPage===0?'disabled':'')+'>Назад</button><span>Страница '+(objectHistoryPage+1)+' из '+Math.ceil(ts.length/50)+'</span><button class="btn small secondary" data-object-history-page="next" '+((objectHistoryPage+1)*50>=ts.length?'disabled':'')+'>Далее</button></div>':''):empty("История пока пуста","Создание и выполнение задач появятся здесь."))+(changes.length?'<details class="fold"><summary>Изменения карточки объекта · '+changes.length+'</summary><div class="timeline">'+changes.map(eventHtml).join("")+'</div></details>':"")+foot()}// Full local backup. Only keys belonging to this application are transferred.
+function objectPage() { return views.objectPage(); }
 const BACKUP_FORMAT="smena.local-backup",BACKUP_VERSION=1;
 const ANIMATION_KEY="smena.animations.v1",URGENT_TASKS_KEY="smena.urgentTasks.v1",DEADLINES_KEY="smena.deadlines.v1";const OPTIONAL_BACKUP_SETTINGS=new Set([ANIMATION_KEY,URGENT_TASKS_KEY,DEADLINES_KEY]);const BACKUP_SETTINGS=["smena.role","smena.theme.v1",UI_SCALE_KEY,"smena.sidebar.v1",ANIMATION_KEY,URGENT_TASKS_KEY,DEADLINES_KEY];
 const BACKUP_LIMIT=128*1024*1024;
@@ -183,7 +195,7 @@ function backupDialog(){
 const value=await decodeCopy(parsed);
       validateBackup(value);
       if(input.isConnected&&$("#modal").open){if(input.dataset.mode==="merge")confirmMerge(value,file.name);else confirmBackup(value,file.name);}
-    }catch(e){error.textContent=e.message;error.hidden=false;}
+    }catch(e){if(e.message!=="Отменено."){error.textContent=e.message;error.hidden=false;}}
     finally{pick.disabled=false;}
   };
 }
@@ -248,19 +260,69 @@ function mergeBackup(value){
  const count={objects:addedObjects,tasks:addedTasks,events:addedEvents,mergedObjects,duplicates,conflicts};return{data:{...current,objects,tasks,events},count}
 }
 
-function settingsFeaturePanel(id,title,description,key,label,enabled){return '<section class="scale-panel backup-panel" aria-labelledby="'+id+'"><div class="scale-copy"><h2 id="'+id+'">'+title+'</h2><p>'+description+'</p></div><label class="check motion-toggle"><input type="checkbox" data-feature-toggle="'+key+'" '+(enabled?'checked':'')+'><span>'+label+'</span></label></section>'}
-function settingsTaskOptions(){return role==="console"?settingsFeaturePanel("urgent-heading","Срочные задачи","Если выключить, в новых задачах нельзя будет включить срочность. Уже созданные задачи сохраняются. Срок 3 часа доступен, когда включён выбор сроков.",URGENT_TASKS_KEY,"Разрешить срочные задачи",urgentTasksEnabled())+settingsFeaturePanel("deadlines-heading","Срок выполнения","Если выключить, новые задачи при создании всегда будут без срока. Сроки уже созданных задач сохраняются.",DEADLINES_KEY,"Разрешить выбор срока выполнения",deadlinesEnabled()):""}
-function settingsGroup(title,body,extra=""){return '<section class="settings-group '+extra+'"><h2>'+title+'</h2><div class="settings-rows">'+body+'</div></section>'}
-function settingsPage(){
- let appearance='<section class="scale-panel backup-panel"><div class="scale-copy"><h3>Тема</h3><p>Светлая или тёмная тема интерфейса.</p></div><button type="button" class="btn secondary" data-settings-theme>Сменить тему</button></section>'+
- '<section class="scale-panel backup-panel" aria-labelledby="motion-heading"><div class="scale-copy"><h3 id="motion-heading">Анимация</h3><p>Движущаяся подсветка задач в работе.</p></div><label class="check motion-toggle"><input type="checkbox" data-animation-toggle '+(animationsEnabled()?"checked":"")+'><span>Показывать</span></label></section>'+
- '<section class="scale-panel" aria-labelledby="scale-heading"><div class="scale-copy"><h3 id="scale-heading">Масштаб интерфейса</h3><p>Шаг 10% · диапазон 50–200%</p></div><div class="scale-controls" role="group" aria-label="Масштаб интерфейса"><button type="button" class="btn secondary scale-button" data-scale="down" aria-label="Уменьшить масштаб на 10%" '+(uiScale<=.5?"disabled":"")+'>−</button><output class="scale-value" aria-live="polite">'+Math.round(uiScale*100)+'%</output><button type="button" class="btn secondary scale-button" data-scale="up" aria-label="Увеличить масштаб на 10%" '+(uiScale>=2?"disabled":"")+'>+</button><button type="button" class="btn small secondary scale-reset" data-scale="reset" '+(uiScale===1?"disabled":"")+'>Сбросить</button></div></section>';
- let session='<section class="scale-panel backup-panel" aria-labelledby="security-heading"><div class="scale-copy"><h3 id="security-heading">Сеанс приложения</h3><p>Роль: '+(role==="console"?"Пульт":"Техник")+'. Выход потребует повторного ввода пароля.</p></div><button type="button" class="btn secondary backup-open" data-act="logout-app">Выйти</button></section>';
- let backup='<section class="scale-panel backup-panel" aria-labelledby="backup-heading"><div class="scale-copy"><h3 id="backup-heading">Резервная копия</h3><p>Экспорт общей базы. Импорт доступен пульту.</p></div><button type="button" class="btn secondary backup-open" data-act="backup">Импорт и экспорт</button></section>';
- let danger=role==="console"?'<section class="scale-panel backup-panel" aria-labelledby="trash-heading"><div class="scale-copy"><h3 id="trash-heading">Корзина</h3><p>Задач в корзине: '+allTrash().length+'. Срок хранения — 30 дней.</p></div><button type="button" class="btn secondary backup-open" data-act="open-trash">Открыть корзину</button></section><section class="scale-panel backup-panel reset-panel" aria-labelledby="reset-heading"><div class="scale-copy"><h3 id="reset-heading">Сброс на устройстве</h3><p>Вернуть личные настройки и выйти.</p></div><button type="button" class="btn danger backup-open" data-act="reset-all">Сбросить приложение</button></section>':"";
- return heading("Настройки","Управление приложением и общими данными.")+settingsGroup("Внешний вид",appearance)+(role==="console"?settingsGroup("Задачи",settingsTaskOptions()):"")+settingsGroup("Учётная запись и сеанс",session)+settingsGroup("Хранение данных",storagePanel())+settingsGroup("Импорт и экспорт",backup)+(danger?settingsGroup("Корзина и опасные действия",danger,"settings-danger"):"")+foot()
+function settingsPage() { return views.settingsPage(); }
+function syncBusy() {
+  document.documentElement.dataset.busy = persistenceBusy > 0 ? "true" : "false";
 }
-function render(){let oldDetail=$("#registry-detail"),detailScroll=oldDetail?oldDetail.scrollTop:0;purgeExpiredTrash();rebuildTaskCountsByObject();nav();syncToolbarActions();syncNavigationButtons();document.querySelectorAll(".role").forEach(b=>b.classList.toggle("on",b.dataset.role===role));$("#avatar").innerHTML=icon(role==="console"?"radio":"wrench")+'<span>'+(role==="console"?"Пульт":"Техник")+"</span>";$("#search").placeholder=page==="archive"?"Поиск в архиве":page==="directory"?"Поиск объектов":"Поиск задач";document.title=(page==="settings"?"Настройки":page==="archive"?"Архив":page==="directory"?"Справочник":page==="object"?"Объект":"Задачи")+" · Смена";$("#view").innerHTML=page==="settings"?settingsPage():page==="archive"?archivePage():page==="directory"?directoryPage():page==="object"?objectPage():tasksPage();if(selectedTaskId&&$("#registry-detail")){let selected=db.tasks.find(t=>t.id===selectedTaskId),inList=Array.from(document.querySelectorAll("[data-registry-task]")).some(x=>x.dataset.registryTask===selectedTaskId);if(selected&&inList){taskDetails(selected,true);$("#registry-detail").scrollTop=detailScroll}else selectedTaskId=null}syncWorkComets();}function syncWorkComets(){document.documentElement.dataset.workAnimation=animationsEnabled()?"on":"off";if(!animationsEnabled()){document.querySelectorAll(".comet-ring").forEach(x=>x.remove());return}window.__smenaCometEpoch??=performance.now();const epoch=window.__smenaCometEpoch,speed=360;function pointAt(s,w,h,r){let top=w-2*r,side=h-2*r,arc=Math.PI*r/2,L=2*(top+side)+4*arc;s=(s%L+L)%L;if(s<top)return{x:r+s,y:0,L};s-=top;if(s<arc){let a=-Math.PI/2+s/r;return{x:w-r+r*Math.cos(a),y:r+r*Math.sin(a),L}}s-=arc;if(s<side)return{x:w,y:r+s,L};s-=side;if(s<arc){let a=s/r;return{x:w-r+r*Math.cos(a),y:h-r+r*Math.sin(a),L}}s-=arc;if(s<top)return{x:w-r-s,y:h,L};s-=top;if(s<arc){let a=Math.PI/2+s/r;return{x:r+r*Math.cos(a),y:h-r+r*Math.sin(a),L}}s-=arc;if(s<side)return{x:0,y:h-r-s,L};s-=side;let a=Math.PI+s/r;return{x:r+r*Math.cos(a),y:r+r*Math.sin(a),L}}document.querySelectorAll(".task.work").forEach(card=>{let w=card.clientWidth,h=card.clientHeight,r=Math.min(18,h/2),probe=pointAt(0,w,h,r),L=probe.L;let ring=card.querySelector(":scope > .comet-ring");if(!ring){ring=document.createElement("span");ring.className="comet-ring";ring.setAttribute("aria-hidden","true");card.append(ring)}function frame(now){if(!card.isConnected)return;let d=(L-((now-epoch)*speed/1000%L)+L)%L,head=pointAt(d,w,h,r),tail=pointAt(d+348,w,h,r),theta=(Math.atan2(head.x-w/2,-(head.y-h/2))*180/Math.PI+360)%360,tailTheta=(Math.atan2(tail.x-w/2,-(tail.y-h/2))*180/Math.PI+360)%360,span=(tailTheta-theta+360)%360;ring.style.setProperty("--work-comet-angle",`${theta}deg`);ring.style.setProperty("--work-comet-span",`${span}deg`);ring.style.setProperty("--work-comet-fade-1",`${span*.06}deg`);ring.style.setProperty("--work-comet-fade-2",`${span*.28}deg`);ring.style.setProperty("--work-comet-fade-3",`${span*.62}deg`);ring.style.setProperty("--work-comet-fade-4",`${span*.94}deg`);requestAnimationFrame(frame)}frame(performance.now())})}function modal(title,kicker,html){let dlg=$("#modal");if(dlg.open)dlg.close();$("#modal-title").textContent=title;$("#kicker").textContent=kicker;$("#body").innerHTML=html.replace(/<button\b(?=[^>]*data-act="close")[^>]*>[\s\S]*?<\/button>/gi,"");dlg.showModal()}
+function render() {
+  if (role === "console" && page === "board") page = "tasks";
+  if (role === "tech" && page === "tasks") page = "board";
+  const oldScroll = $("#registry-detail .inspector-scroll");
+  const detailScroll = oldScroll ? oldScroll.scrollTop : 0;
+  purgeExpiredTrash();
+  rebuildTaskCountsByObject();
+  nav();
+  syncNavigationButtons();
+  document.querySelectorAll(".role").forEach((button) => {
+    const active = button.dataset.role === role;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  const pageMeta = {
+    tasks: ["Диспетчерская", "Задачи"],
+    board: ["Смена", "Мои задачи"],
+    archive: ["Реестр", "Архив"],
+    directory: ["База объектов", "Справочник"],
+    object: ["Справочник", "Карточка объекта"],
+    settings: ["Рабочее пространство", "Настройки"]
+  }[page] || ["Смена", "Задачи"];
+  $("#top-eyebrow").textContent = "Смена · " + pageMeta[0];
+  $("#top-title").textContent = pageMeta[1];
+  const roleLabel = role === "console" ? "Пульт" : "Техник";
+  $("#avatar").innerHTML = icon(role === "console" ? "radio" : "wrench") + '<span class="user-role">' + roleLabel + "</span>";
+  $("#avatar").setAttribute("aria-label", "Сменить роль. Сейчас: " + roleLabel);
+  $("#avatar").title = (staffName ? staffName + " · " : "") + "Сменить роль";
+  $("#footer-role").textContent = roleLabel + (staffName ? " · " + staffName : "");
+  $("#search").placeholder = page === "archive" ? "Поиск в архиве" : page === "directory" || page === "object" ? "Поиск объектов" : page === "settings" ? "Поиск по настройкам" : "Поиск задач";
+  document.title = pageMeta[1] + " · Смена";
+  $("#view").innerHTML = page === "settings" ? settingsPage() : page === "archive" ? archivePage() : page === "directory" ? directoryPage() : page === "object" ? objectPage() : tasksPage();
+  if (selectedTaskId && $("#registry-detail")) {
+    const selected = db.tasks.find((task) => task.id === selectedTaskId);
+    const inList = Array.from(document.querySelectorAll("[data-registry-task]")).some((row) => row.dataset.registryTask === selectedTaskId);
+    if (selected && inList) {
+      taskDetails(selected, true);
+      const scroll = $("#registry-detail .inspector-scroll");
+      if (scroll) scroll.scrollTop = detailScroll;
+    } else {
+      selectedTaskId = null;
+    }
+  }
+  syncWorkComets();
+  syncBusy();
+}
+function syncWorkComets() {
+  document.documentElement.dataset.workAnimation = animationsEnabled() ? "on" : "off";
+}
+function modal(title, kicker, html) {
+  const dialog = $("#modal");
+  if (dialog.open) dialog.close();
+  $("#modal-title").textContent = title;
+  $("#kicker").textContent = kicker;
+  $("#body").innerHTML = html;
+  dialog.dataset.size = /screenshot-import/.test(html) ? "wide" : "";
+  dialog.showModal();
+  $("#body").scrollTop = 0;
+}
 function close(){let form=$("#taskform");if(form&&form.dataset.dirty&&!form.dataset.saving&&!confirm("Закрыть форму и потерять введённые данные?"))return;if($("#modal").open)$("#modal").close()}
 function field(label,n,value,type,attrs){return'<div class="field"><label for="'+n+'">'+label+'</label><input id="'+n+'" name="'+n+'" type="'+(type||"text")+'" value="'+esc(value||"")+'" '+(attrs||"")+"></div>"}
 function durations(value,includeNone){return'<select name="duration">'+(includeNone?'<option value="none">Без срока</option>':"")+'<option value="6" '+(value==="6"?"selected":"")+'>6 часов</option><option value="12" '+(value==="12"?"selected":"")+'>12 часов</option><option value="24" '+(value==="24"?"selected":"")+'>24 часа</option><option value="custom">Свой срок</option>'+(includeNone?"":'<option value="none">Без срока</option>')+'</select>'}
@@ -350,17 +412,24 @@ function taskForm(){
  }
 }
 function extensionForm(t){modal("Запросить продление","ЗАПРОС ТЕХНИКА",'<form id="extform"><div class="form"><div class="field full"><label>Нужное продление</label>'+durations("6",false)+'</div><div class="field full custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div><div class="field full"><label>Комментарий</label><textarea name="comment" placeholder="Коротко укажите причину"></textarea></div></div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Отмена</button><button class="btn">Отправить запрос</button></div></form>');let f=$("#extform");customDuration(f);f.onsubmit=async e=>{e.preventDefault();if(f.dataset.saving)return;let d=f.elements.duration.value,h=d==="custom"?Number(f.elements.custom.value):d==="none"?0:Number(d);if(d==="custom"&&(!h||h<1)){notify("Укажите срок.");return}f.dataset.saving="1";let before=load();t.extension={status:"pending",hours:h,comment:f.elements.comment.value.trim(),askedAt:now()};event(t.objectId,"Техник запросил продление "+(h?"на "+hrs(h):"без срока")+(t.extension.comment?": "+t.extension.comment:""),t.id);if(!await commitModalChange(f,before,"Запрос отправлен на пульт.")){if(!appUnlocked)return;t=db.tasks.find(x=>x.id===t.id);delete f.dataset.saving}}}
-function review(t){let x=t.extension;modal("Запрос продления",x.hours?"ТЕХНИК ПРОСИТ +"+hrs(x.hours):"ТЕХНИК ПРОСИТ СРОК БЕЗ ОГРАНИЧЕНИЯ",(x.comment?detail("Комментарий техника",x.comment):"")+'<form id="reviewform"><div class="form"><div class="field full"><label>Решение</label><select name="decision"><option value="requested">Подтвердить запрошенный срок</option><option value="custom">Задать свой срок</option><option value="none">Без срока</option><option value="decline">Отклонить запрос</option></select></div><div class="field full custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div><div class="field full"><span class="hint">Продление прибавится к текущему сроку. Для задачи без срока отсчёт начнётся после подтверждения.</span></div></div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Закрыть</button><button class="btn">Применить решение</button></div></form>');let f=$("#reviewform");f.elements.decision.onchange=()=>{let box=f.querySelector(".custom-duration");if(box)box.hidden=f.elements.decision.value!=="custom"};f.onsubmit=async e=>{e.preventDefault();if(f.dataset.saving)return;let d=f.elements.decision.value;if(d==="custom"&&(!Number(f.elements.custom.value)||Number(f.elements.custom.value)<1)){notify("Укажите срок.");return}f.dataset.saving="1";let before=load();if(d==="decline"){x.status="declined";x.decidedAt=now();event(t.objectId,"Пульт отклонил запрос продления",t.id)}else if(d==="none"||(d==="requested"&&!x.hours)){t.dueAt=null;x.status="approved";x.approvedHours=0;x.decidedAt=now();event(t.objectId,"Пульт снял срок выполнения",t.id)}else{let h=d==="custom"?Number(f.elements.custom.value):x.hours;if(!h||h<1){delete f.dataset.saving;notify("Укажите срок.");return}let base=t.dueAt?new Date(t.dueAt).getTime():Date.now();t.dueAt=new Date(base+h*36e5).toISOString();x.status="approved";x.approvedHours=h;x.decidedAt=now();event(t.objectId,"Пульт продлил срок на "+hrs(h),t.id)}if(!await commitModalChange(f,before,d==="decline"?"Запрос отклонён.":"Срок обновлён.")){if(!appUnlocked)return;t=db.tasks.find(item=>item.id===t.id);x=t.extension;delete f.dataset.saving}}}function taskDetails(t,inline=false){
- const o=obj(t),events=db.events.filter(e=>e.taskId===t.id).sort((a,b)=>new Date(a.at)-new Date(b.at)),contacts=o?normalizedContacts(o):t.contactsSnapshot||[],panel=o&&o.panel||t.panelSnapshot,address=o&&o.address||t.addressSnapshot,history=Array.isArray(t.panelHistory)&&t.panelHistory.length?t.panelHistory:[t.panelSnapshot];
- const actions='<div class="task-detail-actions">'+(t.status!=="done"&&role==="tech"&&t.status==="new"?'<button class="btn" data-act="take" data-id="'+t.id+'">Взять задачу</button>':t.status!=="done"?'<button class="btn" data-act="finish" data-id="'+t.id+'">Завершить</button>':"")+(t.status==="work"&&role==="tech"?'<button class="btn secondary" data-act="extend" data-id="'+t.id+'">Запросить продление</button><button class="btn secondary" data-act="undo-take" data-id="'+t.id+'">Отменить взятие</button>':"")+(role==="console"&&t.status!=="done"&&t.extension&&t.extension.status==="pending"?'<button class="btn" data-act="review" data-id="'+t.id+'">Рассмотреть продление</button>':"")+(t.status==="new"&&role==="tech"?'<button class="btn secondary" data-act="extend" data-id="'+t.id+'">Запросить продление</button>':"")+(o?'<button class="btn secondary" data-act="object-history" data-id="'+t.id+'">История объекта</button>':"")+(role==="console"?deleteTaskButton(t):"")+'</div>';
- const copy='<div class="task-detail-copy"><button type="button" class="btn small text" data-copy="'+esc(address||"")+'">Копировать адрес</button><button type="button" class="btn small text" data-copy="'+esc(panel||"")+'">Копировать номер</button></div>';
- const main='<section class="task-detail-main">'+(t.urgent?'<span class="urgent-label task-detail-urgent">СРОЧНАЯ ЗАДАЧА</span>':"")+'<h3>'+esc(t.fault)+'</h3><div class="task-detail-grid">'+detail("Адрес",address)+detail("Пультовый номер",panel)+detail("Создана",fmt(t.createdAt))+detail("Срок",t.dueAt?fmt(t.dueAt):"Без срока")+(t.completedAt?detail("Дата закрытия",fmt(t.completedAt)):"")+(t.result?detail("Результат",t.result):"")+'</div>'+copy+(contacts.length?contactDetail("Контакты",contacts):"")+(o&&o.note?detail("Примечание объекта",o.note):"")+(history.length>1?detail("История номеров",history.join(" → ")):"")+(t.comment?detail("Комментарий",t.comment):"")+'</section>';
- const historyBlock='<section class="task-detail-history"><h3>История изменений <span>'+events.length+'</span></h3>'+(events.length?'<div class="timeline">'+events.map(taskEventRow).join("")+'</div>':'<p class="hint">Изменений пока не было</p>')+'</section>';
- const content='<div class="task-detail">'+main+historyBlock+'</div>';
- if(inline){$("#registry-detail").innerHTML='<h2>Задача '+esc(panel)+'</h2>'+content+actions;return}
- $("#modal .task-detail-actions")?.remove();modal("Задача "+panel,t.status==="done"?"АРХИВ":"ПОДРОБНОСТИ",content);$("#modal").insertAdjacentHTML("beforeend",actions)
+function review(t){let x=t.extension;modal("Запрос продления",x.hours?"ТЕХНИК ПРОСИТ +"+hrs(x.hours):"ТЕХНИК ПРОСИТ СРОК БЕЗ ОГРАНИЧЕНИЯ",(x.comment?detail("Комментарий техника",x.comment):"")+'<form id="reviewform"><div class="form"><div class="field full"><label>Решение</label><select name="decision"><option value="requested">Подтвердить запрошенный срок</option><option value="custom">Задать свой срок</option><option value="none">Без срока</option><option value="decline">Отклонить запрос</option></select></div><div class="field full custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div><div class="field full"><span class="hint">Продление прибавится к текущему сроку. Для задачи без срока отсчёт начнётся после подтверждения.</span></div></div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Закрыть</button><button class="btn">Применить решение</button></div></form>');let f=$("#reviewform");f.elements.decision.onchange=()=>{let box=f.querySelector(".custom-duration");if(box)box.hidden=f.elements.decision.value!=="custom"};f.onsubmit=async e=>{e.preventDefault();if(f.dataset.saving)return;let d=f.elements.decision.value;if(d==="custom"&&(!Number(f.elements.custom.value)||Number(f.elements.custom.value)<1)){notify("Укажите срок.");return}f.dataset.saving="1";let before=load();if(d==="decline"){x.status="declined";x.decidedAt=now();event(t.objectId,"Пульт отклонил запрос продления",t.id)}else if(d==="none"||(d==="requested"&&!x.hours)){t.dueAt=null;x.status="approved";x.approvedHours=0;x.decidedAt=now();event(t.objectId,"Пульт снял срок выполнения",t.id)}else{let h=d==="custom"?Number(f.elements.custom.value):x.hours;if(!h||h<1){delete f.dataset.saving;notify("Укажите срок.");return}let base=t.dueAt?new Date(t.dueAt).getTime():Date.now();t.dueAt=new Date(base+h*36e5).toISOString();x.status="approved";x.approvedHours=h;x.decidedAt=now();event(t.objectId,"Пульт продлил срок на "+hrs(h),t.id)}if(!await commitModalChange(f,before,d==="decline"?"Запрос отклонён.":"Срок обновлён.")){if(!appUnlocked)return;t=db.tasks.find(item=>item.id===t.id);x=t.extension;delete f.dataset.saving}}}function taskDetails(task, inline = false) {
+  const detail = views.taskDetails(task);
+  if (inline) {
+    const host = $("#registry-detail");
+    if (!host) return;
+    host.innerHTML =
+      '<div class="inspector-head">' +
+        '<div><p class="modal-kicker">' + detail.kicker + '</p><h2>' + detail.title + '</h2></div>' +
+        '<span class="inspector-panel">' + detail.panel + '</span>' +
+      '</div>' +
+      '<div class="inspector-scroll">' + detail.content + '</div>' +
+      detail.actions;
+    return;
+  }
+  $("#modal .task-detail-actions")?.remove();
+  modal(detail.title, detail.kicker, detail.content);
+  $("#modal").insertAdjacentHTML("beforeend", detail.actions);
 }
-
 function screenshotPhoneKey(value){let digits=String(value||"").replace(/\D/g,"");if(digits.length===11&&digits[0]==="8")digits="7"+digits.slice(1);if(digits.length===10)digits="7"+digits;return digits}
 function screenshotPanelKey(value){return String(value||"").trim().toLocaleUpperCase("ru-RU").replace(/\s+/g,"")}
 function screenshotFindCurrent(panel){const key=screenshotPanelKey(panel);return db.objects.find(o=>screenshotPanelKey(o.panel)===key)||null}
@@ -497,7 +566,7 @@ async function deleteObject(o){
 }
 function action(a,n){if(a==="logout-app"||a==="lock-app")return logoutApp();if(a==="backup")return backupDialog();if(a==="open-trash")return trashDialog();if(a==="reset-all")return resetDialog();if(a==="new-task")return taskForm();if(a==="new-object")return objectForm();if(a==="import-screenshot")return screenshotImportDialog();if(a==="close")return close();if(a==="back"){if(history.state?.smenaNavigation&&history.state.page==="object"){history.back();return}page=fromPage||"directory";return render()}if(a==="edit-object")return objectForm(db.objects.find(o=>o.id===n));if(a==="delete-object"){let o=db.objects.find(x=>x.id===n);if(o&&role==="console")return deleteObject(o);return}let t=db.tasks.find(x=>x.id===n);if(!t)return;if(a==="trash-task")return deleteTaskDialog(t);if(a==="undo-take"){if(role!=="tech"||t.status!=="work")return;return saveTaskAction(t,()=>{t.status="new";t.takenAt=null;event(t.objectId,"Техник отменил взятие задачи в работу",t.id)},"Задача снова доступна как новая.")}if(a==="trash-restore")return restoreTrashTask(n);if(a==="trash-delete")return permanentDeleteTrashTask(n);if(a==="take"){if(role!=="tech"||t.status!=="new")return;return saveTaskAction(t,()=>{t.status="work";t.takenAt=now();event(t.objectId,"Техник взял задачу в работу",t.id)},"Задача взята в работу.")}if(a==="finish")finishForm(t);if(a==="extend")extensionForm(t);if(a==="review")review(t);if(a==="details")taskDetails(t);if(a==="object-history"){saveNavigation();picked=t.objectId;fromPage=page;page="object";close();render();pushNavigation()}}
 document.addEventListener("click",async e=>{let b=e.target.closest("[data-copy]");if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);notify("Скопировано.")}catch{notify("Не удалось скопировать. Выделите текст вручную.")}});
-document.addEventListener("change",e=>{if(e.target.matches("[data-animation-toggle]")){setAnimationsEnabled(e.target.checked);return}if(e.target.matches("[data-feature-toggle]"))setFeatureEnabled(e.target.dataset.featureToggle,e.target.checked)});document.addEventListener("click",e=>{let scale=e.target.closest("[data-scale]");if(scale){changeScale(scale.dataset.scale);return}let rr=e.target.closest("[data-registry-task]");if(rr){selectedTaskId=rr.dataset.registryTask;let t=db.tasks.find(x=>x.id===selectedTaskId);if(matchMedia("(max-width: 900px)").matches){if(t)taskDetails(t)}else render();return}let rp=e.target.closest("[data-registry-page]");if(rp){registryPage+=rp.dataset.registryPage==="next"?1:-1;selectedTaskId=null;render();return}let tf=e.target.closest("[data-task-filter]");if(tf){registryPage=0;selectedTaskId=null;taskFilter=tf.dataset.taskFilter;render();return}let af=e.target.closest("[data-archive-filter]");if(af){registryPage=0;selectedTaskId=null;archiveFilter=af.dataset.archiveFilter;archiveFrom="";archiveTo="";render();return}let r=e.target.closest("[data-role]");if(r){changeRole(r.dataset.role);return}let n=e.target.closest("[data-page]");if(n){if(page===n.dataset.page)return;saveNavigation();registryPage=0;selectedTaskId=null;q="";$("#search").value="";page=n.dataset.page;picked=null;render();pushNavigation();return}let a=e.target.closest("[data-act]");if(a){action(a.dataset.act,a.dataset.id);return}let o=e.target.closest("[data-object]");if(o){saveNavigation();picked=o.dataset.object;fromPage=page;page="object";render();pushNavigation()}});
+document.addEventListener("change",e=>{if(e.target.matches("[data-animation-toggle]")){setAnimationsEnabled(e.target.checked);return}if(e.target.matches("[data-feature-toggle]"))setFeatureEnabled(e.target.dataset.featureToggle,e.target.checked)});document.addEventListener("click",e=>{let scale=e.target.closest("[data-scale]");if(scale){changeScale(scale.dataset.scale);return}let rr=e.target.closest("[data-registry-task]");if(rr){selectedTaskId=rr.dataset.registryTask;let t=db.tasks.find(x=>x.id===selectedTaskId);if(matchMedia("(max-width: 1080px)").matches){if(t)taskDetails(t)}else render();return}let rp=e.target.closest("[data-registry-page]");if(rp){registryPage+=rp.dataset.registryPage==="next"?1:-1;selectedTaskId=null;render();return}let tf=e.target.closest("[data-task-filter]");if(tf){registryPage=0;selectedTaskId=null;taskFilter=tf.dataset.taskFilter;render();return}let af=e.target.closest("[data-archive-filter]");if(af){registryPage=0;selectedTaskId=null;archiveFilter=af.dataset.archiveFilter;archiveFrom="";archiveTo="";render();return}let r=e.target.closest(".role[data-role]");if(r){changeRole(r.dataset.role);return}let n=e.target.closest(".nav[data-page]");if(n){if(page===n.dataset.page)return;saveNavigation();registryPage=0;selectedTaskId=null;q="";$("#search").value="";page=n.dataset.page;picked=null;render();pushNavigation();return}let a=e.target.closest("[data-act]");if(a){action(a.dataset.act,a.dataset.id);return}let o=e.target.closest("[data-object]");if(o){saveNavigation();picked=o.dataset.object;fromPage=page;page="object";render();pushNavigation()}});
 $("#view").addEventListener("change",e=>{if(e.target.matches("[data-archive-sort]")){archiveSort=e.target.value;registryPage=0;selectedTaskId=null;render();return}let input=e.target.closest("[data-archive-date]");if(!input)return;selectedTaskId=null;registryPage=0;if(input.dataset.archiveDate==="from")archiveFrom=input.value;else archiveTo=input.value;archiveFilter="custom";render()});
 $("#search").oninput=e=>{q=e.target.value.trim();registryPage=0;selectedTaskId=null;render()};
 $("#avatar").onclick=()=>changeRole(role==="console"?"tech":"console");
@@ -505,7 +574,7 @@ $("#back-view").onclick=()=>{if(appNavIndex>0)history.back()};
 $("#forward-view").onclick=()=>{if(appNavIndex>=0&&appNavIndex<appNavTrail.length-1)history.forward()};
 $("#refresh-view").onclick=()=>refresh();
 $("#close").onclick=close;
-$("#modal").addEventListener("cancel",e=>e.preventDefault());
+$("#modal").addEventListener("cancel",e=>{e.preventDefault();close()});
 
 function lockApp(){
  if($("#key-dialog").open)$("#key-dialog").close();
@@ -549,8 +618,8 @@ function adopt(view){
  shared={urgent:view.next.urgent,deadlines:view.next.deadlines}
  db=load(view.data)
  cloud.accept({...view,data:db})
- document.querySelectorAll("[data-role]").forEach(b=>b.disabled=false)
- $("#avatar").title=view.profile.display_name+" · Выйти"
+ staffName=view.profile.display_name||""
+ document.querySelectorAll(".role[data-role]").forEach(b=>b.disabled=false)
 }
 function statusText(message){
  const box=$("#cloud-status");box.textContent=message;box.hidden=!message
@@ -592,7 +661,7 @@ setInterval(()=>{if(!document.hidden)refresh()},20000)
 async function save(kind="edit",settings){
  if(!secureKey||persistenceBusy)throw Error("Занято")
  const token=++generation
- persistenceBusy++
+ persistenceBusy++;syncBusy()
  try{
    if(recovery)throw Error("SMENA_PENDING")
    const view=await cloud.commit(db,kind,settings)
@@ -610,13 +679,13 @@ async function save(kind="edit",settings){
    }}},50)
    throw Error(message)
  }finally{
-   persistenceBusy--
+   persistenceBusy--;syncBusy()
    setTimeout(refresh,200)
  }
 }
 async function changeRole(next){
  if(!appUnlocked||persistenceBusy||next===role)return;
- persistenceBusy++;try{const view=await cloud.changeRole(next);adopt(view);page=role==="console"?"tasks":"board";resetNavigationHistory();render()}catch(e){notify(sayError(e))}finally{persistenceBusy--}
+ persistenceBusy++;syncBusy();try{const view=await cloud.changeRole(next);adopt(view);page=role==="console"?"tasks":"board";resetNavigationHistory();render()}catch(e){notify(sayError(e))}finally{persistenceBusy--;syncBusy()}
 }
 async function logoutApp(){
  if(persistenceBusy){notify("Дождитесь сохранения.");return}
@@ -697,7 +766,9 @@ async function decodeCopy(parsed){
    return {format:BACKUP_FORMAT,version:1,data,settings:parsed.settings}
  }
  if(parsed.format!=="smena.encrypted-backup")return parsed
- return SmenaSecureStore.decryptBackup(parsed,(await SmenaSecureStore.deriveKey(await backupPassword())).key)
+ const password=await backupPassword()
+ try{return await SmenaSecureStore.decryptBackup(parsed,(await SmenaSecureStore.deriveKey(password)).key)}
+ catch{throw Error("Неверный пароль копии или файл повреждён.")}
 }
 function importedSettings(value){
  return {urgent:value.settings[URGENT_TASKS_KEY]!=="off",deadlines:value.settings[DEADLINES_KEY]!=="off"}

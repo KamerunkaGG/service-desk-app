@@ -2,6 +2,7 @@
   "use strict";
 
   const root = document.documentElement;
+  const body = document.body;
   const gate = document.getElementById("role-gate");
   const shell = document.querySelector(".shell");
   const themeButtons = Array.from(document.querySelectorAll("[data-theme-toggle]"));
@@ -15,13 +16,15 @@
 
   function syncTheme() {
     const dark = effectiveTheme() === "dark";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute(
-      "content",
-      dark ? "#0E1110" : "#F1EEE7"
-    );
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0a1215" : "#f3f5f4");
     themeButtons.forEach((button) => {
       button.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
       button.setAttribute("title", dark ? "Светлая тема" : "Тёмная тема");
+    });
+    document.querySelectorAll("[data-theme-choice]").forEach((button) => {
+      const active = button.dataset.themeChoice === (dark ? "dark" : "light");
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
     });
   }
 
@@ -40,6 +43,15 @@
     });
   });
 
+  document.addEventListener("click", (event) => {
+    const choice = event.target.closest("[data-theme-choice]");
+    if (choice) {
+      setTheme(choice.dataset.themeChoice);
+      return;
+    }
+    if (event.target.closest("[data-settings-theme]")) setTheme(effectiveTheme() === "dark" ? "light" : "dark");
+  });
+
   const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
   darkMedia.addEventListener("change", (event) => {
     let stored = null;
@@ -53,9 +65,6 @@
   });
 
   syncTheme();
-  document.addEventListener("click", (event) => {
-    if (event.target.closest("[data-settings-theme]")) setTheme(effectiveTheme() === "dark" ? "light" : "dark");
-  });
 
   /* ------------------------------------------------------------- sidebar */
 
@@ -71,6 +80,8 @@
     sideToggle.setAttribute("aria-expanded", String(!compact));
     sideToggle.setAttribute("aria-label", compact ? "Развернуть меню" : "Свернуть меню");
     sideToggle.title = compact ? "Развернуть меню" : "Свернуть меню";
+    const label = sideToggle.querySelector("span");
+    if (label) label.textContent = compact ? "Развернуть" : "Свернуть";
   }
 
   sideToggle?.addEventListener("click", () => {
@@ -93,9 +104,14 @@
   function syncNavTitles() {
     if (!nav) return;
     nav.querySelectorAll(".nav").forEach((button) => {
-      const label = button.querySelector(".navlabel")?.textContent.trim();
-      if (label) button.title = label;
+      const label = button.querySelector(".nav-label")?.textContent.trim();
+      if (label) {
+        button.title = label;
+        if (!button.getAttribute("aria-label")) button.setAttribute("aria-label", label);
+      }
     });
+    nav.querySelectorAll("[aria-current]").forEach((item) => item.removeAttribute("aria-current"));
+    nav.querySelector(".nav.is-active")?.setAttribute("aria-current", "page");
   }
 
   if (nav) {
@@ -130,13 +146,12 @@
   function closeGate() {
     root.dataset.gate = "off";
     if (shell) shell.inert = false;
-    document.body.classList.remove("gate-open");
+    body.classList.remove("gate-open");
     gate?.setAttribute("aria-hidden", "true");
   }
 
   function chooseRole(role) {
     if (role !== "console" && role !== "tech") return;
-
     const appRole = document.querySelector(`.role[data-role="${role}"]`);
     if (appRole) appRole.click();
     closeGate();
@@ -152,7 +167,7 @@
 
   if (gateIsOpen()) {
     fillGateDate();
-    document.body.classList.add("gate-open");
+    body.classList.add("gate-open");
     if (shell) shell.inert = true;
     gate?.setAttribute("aria-hidden", "false");
     requestAnimationFrame(() => {
@@ -160,7 +175,7 @@
     });
   } else {
     gate?.setAttribute("aria-hidden", "true");
-    if (shell) shell.inert = false;
+    if (shell) shell.inert = root.dataset.locked === "on";
   }
 
   function syncAuthGate() {
@@ -168,8 +183,7 @@
     const roleChoiceOpen = root.dataset.gate === "on";
     if (shell) shell.inert = locked || roleChoiceOpen;
     gate?.setAttribute("aria-hidden", locked || !roleChoiceOpen ? "true" : "false");
-    if (locked || roleChoiceOpen) document.body.classList.add("gate-open");
-    else document.body.classList.remove("gate-open");
+    body.classList.toggle("gate-open", locked || roleChoiceOpen);
     if (!locked && roleChoiceOpen) {
       fillGateDate();
       requestAnimationFrame(() => gate?.querySelector("[data-gate-role]")?.focus({ preventScroll: true }));
@@ -186,6 +200,7 @@
 
   document.addEventListener("keydown", (event) => {
     if (!gateIsOpen()) return;
+    if (event.target.closest("input, textarea, select")) return;
     if (event.key === "1") {
       event.preventDefault();
       chooseRole("console");
@@ -198,132 +213,93 @@
   /* --------------------------------------------------------------- dialog */
 
   const modal = document.getElementById("modal");
+  let dialogReturnFocus = null;
 
   function focusDialog() {
     if (!modal?.open) return;
     const target = modal.querySelector(
       "#body input:not([type=hidden]):not([disabled]), #body select:not([disabled]), #body textarea:not([disabled])"
     );
-    (target || modal.querySelector("#close"))?.focus({ preventScroll: true });
+    (target || modal.querySelector("#body .btn") || modal.querySelector("#close"))?.focus({ preventScroll: true });
   }
 
   modal?.addEventListener("toggle", () => {
-    if (modal.open) requestAnimationFrame(focusDialog);
+    if (modal.open) {
+      dialogReturnFocus = document.activeElement;
+      requestAnimationFrame(focusDialog);
+    } else if (dialogReturnFocus && document.contains(dialogReturnFocus)) {
+      dialogReturnFocus.focus({ preventScroll: true });
+      dialogReturnFocus = null;
+    }
+  });
+
+  const keyDialog = document.getElementById("key-dialog");
+  keyDialog?.addEventListener("toggle", () => {
+    if (keyDialog.open) requestAnimationFrame(() => document.getElementById("copy-password")?.focus());
   });
 
   /* ---------------------------------------------------------- keyboard / TV */
 
-  function visibleFocusable() {
-    return Array.from(
-      document.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]')
-    ).filter((element) => {
-      if (element.closest(".role-gate") && !gateIsOpen()) return false;
-      if (element.closest(".svg-sprite")) return false;
-      const style = window.getComputedStyle(element);
-      if (style.visibility === "hidden" || style.display === "none") return false;
-      const rect = element.getBoundingClientRect();
-      return rect.width > 1 && rect.height > 1;
-    });
-  }
-
-  function directionalNext(current, direction, nodes) {
-    const rect = current.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    let best = null;
-    let bestScore = Infinity;
-
-    nodes.forEach((node) => {
-      if (node === current) return;
-      const other = node.getBoundingClientRect();
-      const x = other.left + other.width / 2;
-      const y = other.top + other.height / 2;
-      const dx = x - cx;
-      const dy = y - cy;
-      let primary;
-      let secondary;
-
-      if (direction === "ArrowRight") {
-        if (dx < 8) return;
-        primary = dx;
-        secondary = Math.abs(dy);
-      } else if (direction === "ArrowLeft") {
-        if (dx > -8) return;
-        primary = -dx;
-        secondary = Math.abs(dy);
-      } else if (direction === "ArrowDown") {
-        if (dy < 8) return;
-        primary = dy;
-        secondary = Math.abs(dx);
-      } else {
-        if (dy > -8) return;
-        primary = -dy;
-        secondary = Math.abs(dx);
-      }
-
-      const score = primary + secondary * (direction === "ArrowLeft" || direction === "ArrowRight" ? 1.2 : 0.4);
-      if (score < bestScore) {
-        bestScore = score;
-        best = node;
-      }
-    });
-
-    return best;
+  function isTypingTarget(target) {
+    return target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
   }
 
   document.addEventListener("keydown", (event) => {
-    if (window.innerWidth < 1600) return;
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-    if (modal?.open || gateIsOpen()) return;
-    const tag = document.activeElement?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-
-    const nodes = visibleFocusable();
-    if (!nodes.length) return;
-    const active = document.activeElement;
-    let next = null;
-
-    if (!active || active === document.body || !nodes.includes(active)) {
-      next = document.querySelector("#view .btn, #nav .nav") || nodes[0];
-    } else {
-      next = directionalNext(active, event.key, nodes);
-    }
-
-    if (next) {
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && key === "k") {
       event.preventDefault();
-      next.focus({ preventScroll: true });
-      next.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
+      if (modal?.open || gateIsOpen() || root.dataset.locked === "on") return;
+      const search = document.getElementById("search");
+      search?.focus();
+      search?.select();
+      return;
+    }
+    if (event.key === "/" && !isTypingTarget(event.target) && !modal?.open && !gateIsOpen() && root.dataset.locked !== "on") {
+      const search = document.getElementById("search");
+      if (search) {
+        event.preventDefault();
+        search.focus();
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      if (keyDialog?.open || modal?.open) return;
+      if (document.activeElement?.id === "search" && document.getElementById("search")?.value) {
+        document.getElementById("search").value = "";
+        document.getElementById("search").dispatchEvent(new Event("input", { bubbles: true }));
+      }
     }
   });
 
   /* ------------------------------------------------------------------ misc */
 
   const view = document.getElementById("view");
+  const main = document.getElementById("main-content");
 
-  function enhanceObjectCards() {
+  function syncBusyState() {
+    const busy = root.dataset.busy === "true";
+    if (main) main.setAttribute("aria-busy", String(busy));
+    document.getElementById("refresh-view")?.classList.toggle("is-active", busy);
+  }
+
+  new MutationObserver(syncBusyState).observe(root, { attributes: true, attributeFilter: ["data-busy"] });
+  syncBusyState();
+
+  function enhanceView() {
     if (!view) return;
-    view.querySelectorAll(".object").forEach((card) => {
-      if (card.dataset.keyboardReady === "1") return;
-      card.dataset.keyboardReady = "1";
-      card.tabIndex = 0;
-      card.setAttribute("role", "button");
+    view.querySelectorAll("[data-registry-task]").forEach((row) => {
+      if (row.classList.contains("is-selected")) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
     });
   }
 
   if (view) {
-    new MutationObserver(enhanceObjectCards).observe(view, { childList: true, subtree: true });
-    enhanceObjectCards();
-    view.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      const card = event.target.closest(".object");
-      if (!card || event.target !== card) return;
-      event.preventDefault();
-      card.click();
-    });
+    new MutationObserver(enhanceView).observe(view, { childList: true, subtree: true });
+    enhanceView();
   }
 
   document.addEventListener("click", (event) => {
-    const navigatorTarget = event.target.closest("[data-page], [data-object], [data-act='back']");
+    const navigatorTarget = event.target.closest(".nav[data-page], [data-object], [data-act='back']");
     if (!navigatorTarget) return;
     requestAnimationFrame(() => {
       const heading = document.querySelector("#view h1");
@@ -333,16 +309,23 @@
     });
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && modal?.open) {
-      // Native dialog already handles Escape; this keeps focus predictable.
-      return;
-    }
-  });
-
-  document.querySelectorAll(".brand, .mobile-brand").forEach((brand) => {
+  document.querySelectorAll(".brand").forEach((brand) => {
     brand.addEventListener("click", (event) => {
       if (brand.getAttribute("href") === "#") event.preventDefault();
     });
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 980 && gateIsOpen()) return;
+    if (window.innerWidth <= 980 && root.dataset.sidebar === "compact") {
+      delete root.dataset.sidebar;
+      syncSidebar();
+    }
+  });
+
+  if (reduceMotion.matches) root.dataset.reduceMotion = "on";
+  reduceMotion.addEventListener?.("change", (event) => {
+    if (event.matches) root.dataset.reduceMotion = "on";
+    else delete root.dataset.reduceMotion;
   });
 })();
