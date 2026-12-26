@@ -16,7 +16,7 @@
 
   function syncTheme() {
     const dark = effectiveTheme() === "dark";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0a1215" : "#f3f5f4");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--canvas").trim());
     themeButtons.forEach((button) => {
       button.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
       button.setAttribute("title", dark ? "Светлая тема" : "Тёмная тема");
@@ -44,6 +44,18 @@
   });
 
   document.addEventListener("click", (event) => {
+    const palette = event.target.closest("[data-palette-choice]")?.dataset.paletteChoice;
+    if (palette && ["blue", "indigo", "graphite"].includes(palette)) {
+      root.dataset.palette = palette;
+      try { localStorage.setItem("smena.palette.v1", palette); } catch {}
+      document.querySelectorAll("[data-palette-choice]").forEach((button) => {
+        const active = button.dataset.paletteChoice === palette;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      syncTheme();
+      return;
+    }
     const choice = event.target.closest("[data-theme-choice]");
     if (choice) {
       setTheme(choice.dataset.themeChoice);
@@ -121,23 +133,29 @@
 
   /* ------------------------------------------------------------------ gate */
 
-  function pad(n) {
-    return String(n).padStart(2, "0");
-  }
-
-  function fillGateDate() {
+  const loginClock = document.getElementById("login-clock");
+  const loginDate = document.getElementById("login-date");
+  const loginTime = document.getElementById("login-time");
+  const dateFormat = new Intl.DateTimeFormat("ru-RU", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric"
+  });
+  const timeFormat = new Intl.DateTimeFormat("ru-RU", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  });
+  let clockTimer;
+  function syncLoginClock() {
+    clearTimeout(clockTimer);
+    if (document.hidden || (root.dataset.locked !== "on" && !gateIsOpen())) return;
     const now = new Date();
-    const short = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}`;
-    const long = new Intl.DateTimeFormat("ru-RU", {
-      weekday: "long",
-      day: "numeric",
-      month: "long"
-    }).format(now);
-    const date = document.getElementById("gate-date");
-    const longDate = document.getElementById("gate-longdate");
-    if (date) date.textContent = short;
-    if (longDate) longDate.textContent = long.charAt(0).toUpperCase() + long.slice(1);
+    const date = dateFormat.format(now);
+    const label = date.charAt(0).toUpperCase() + date.slice(1);
+    if (loginDate.textContent !== label) loginDate.textContent = label;
+    loginTime.textContent = timeFormat.format(now);
+    loginClock.dateTime = now.toISOString();
+    clockTimer = setTimeout(syncLoginClock, 1000 - now.getMilliseconds());
   }
+  document.addEventListener("visibilitychange", syncLoginClock);
+  window.addEventListener("pageshow", syncLoginClock);
 
   function gateIsOpen() {
     return root.dataset.gate === "on" && root.dataset.locked !== "on";
@@ -145,6 +163,7 @@
 
   function closeGate() {
     root.dataset.gate = "off";
+    clearTimeout(clockTimer);
     if (shell) shell.inert = false;
     body.classList.remove("gate-open");
     gate?.setAttribute("aria-hidden", "true");
@@ -165,31 +184,19 @@
     });
   }
 
-  if (gateIsOpen()) {
-    fillGateDate();
-    body.classList.add("gate-open");
-    if (shell) shell.inert = true;
-    gate?.setAttribute("aria-hidden", "false");
-    requestAnimationFrame(() => {
-      gate?.querySelector("[data-gate-role]")?.focus({ preventScroll: true });
-    });
-  } else {
-    gate?.setAttribute("aria-hidden", "true");
-    if (shell) shell.inert = root.dataset.locked === "on";
-  }
-
   function syncAuthGate() {
+    syncLoginClock();
     const locked = root.dataset.locked === "on";
     const roleChoiceOpen = root.dataset.gate === "on";
     if (shell) shell.inert = locked || roleChoiceOpen;
     gate?.setAttribute("aria-hidden", locked || !roleChoiceOpen ? "true" : "false");
     body.classList.toggle("gate-open", locked || roleChoiceOpen);
     if (!locked && roleChoiceOpen) {
-      fillGateDate();
       requestAnimationFrame(() => gate?.querySelector("[data-gate-role]")?.focus({ preventScroll: true }));
     }
   }
 
+  syncAuthGate();
   window.addEventListener("smena:unlocked", syncAuthGate);
   window.addEventListener("smena:locked", syncAuthGate);
   gate?.addEventListener("click", (event) => {
@@ -246,16 +253,15 @@
 
   document.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && key === "k") {
+    const search = document.querySelector(".search:not([hidden]) #search");
+    if (search && (event.ctrlKey || event.metaKey) && key === "k") {
       event.preventDefault();
       if (modal?.open || gateIsOpen() || root.dataset.locked === "on") return;
-      const search = document.getElementById("search");
-      search?.focus();
-      search?.select();
+      search.focus();
+      search.select();
       return;
     }
     if (event.key === "/" && !isTypingTarget(event.target) && !modal?.open && !gateIsOpen() && root.dataset.locked !== "on") {
-      const search = document.getElementById("search");
       if (search) {
         event.preventDefault();
         search.focus();
@@ -273,7 +279,6 @@
 
   /* ------------------------------------------------------------------ misc */
 
-  const view = document.getElementById("view");
   const main = document.getElementById("main-content");
 
   function syncBusyState() {
@@ -284,19 +289,6 @@
 
   new MutationObserver(syncBusyState).observe(root, { attributes: true, attributeFilter: ["data-busy"] });
   syncBusyState();
-
-  function enhanceView() {
-    if (!view) return;
-    view.querySelectorAll("[data-registry-task]").forEach((row) => {
-      if (row.classList.contains("is-selected")) row.setAttribute("aria-current", "true");
-      else row.removeAttribute("aria-current");
-    });
-  }
-
-  if (view) {
-    new MutationObserver(enhanceView).observe(view, { childList: true, subtree: true });
-    enhanceView();
-  }
 
   document.addEventListener("click", (event) => {
     const navigatorTarget = event.target.closest(".nav[data-page], [data-object], [data-act='back']");

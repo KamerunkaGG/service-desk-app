@@ -28,6 +28,9 @@
       minute: "2-digit"
     });
 
+    const closedDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
+    const closedTime = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
+
     function fmtCompact(value) {
       if (!value) return "—";
       const date = new Date(value);
@@ -67,26 +70,24 @@
       return object ? normalizedContacts(object) : task.contactsSnapshot || [];
     }
 
-    function badge(label, kind = "neutral", dot = true) {
-      return `<span class="badge badge--${kind}">${dot ? '<i class="badge-dot" aria-hidden="true"></i>' : ""}${esc(label)}</span>`;
+    function badge(label, kind) {
+      return `<span class="badge badge--${kind}"><i class="badge-dot" aria-hidden="true"></i>${esc(label)}</span>`;
     }
 
-    function statusBadges(task, done = task.status === "done") {
+    function statusBadges(task, done = task.status === "done", showUrgency = true, showWork = true) {
       const items = [];
-      if (done) {
-        items.push(badge("Завершена", "done"));
-      } else {
-        if (task.urgent) items.push(badge("Срочно", "danger"));
+      if (!done) {
+        if (showUrgency && task.urgent) items.push(badge("Срочно", "danger"));
         if (late(task)) items.push(badge("Просрочена", "danger"));
-        items.push(badge(task.status === "work" ? "В работе" : "Новая", task.status === "work" ? "work" : "neutral"));
+        if (showWork && task.status === "work") items.push(badge("В работе", "work"));
         if (task.extension && task.extension.status === "pending") items.push(badge("Запрос продления", "warning"));
       }
-      return `<span class="badges">${items.join("")}</span>`;
+      return items.length ? `<span class="badges">${items.join("")}</span>` : "";
     }
 
     function dueInfo(task) {
       if (task.status === "done") {
-        return { kind: "done", label: "Закрыта " + fmtCompact(task.completedAt), exact: fmt(task.completedAt) };
+        return { kind: "done", completedAt: task.completedAt, label: "Закрыта " + fmtCompact(task.completedAt), exact: fmt(task.completedAt) };
       }
       if (!task.dueAt) return { kind: "none", label: "Без срока", exact: "" };
       const end = new Date(task.dueAt).getTime();
@@ -100,22 +101,17 @@
         : hours > 0
           ? `${hours} ч${rest ? " " + rest + " мин" : ""}`
           : `${minutes} мин`;
-      if (diff < 0) return { kind: "late", label: "Просрочено на " + amount, exact: fmt(task.dueAt) };
-      return { kind: hours < 2 ? "soon" : "ok", label: "Осталось " + amount, exact: fmt(task.dueAt) };
+      if (diff < 0) return { kind: "late", amount, label: "Просрочено на " + amount, exact: fmt(task.dueAt) };
+      return { kind: hours < 2 ? "soon" : "ok", amount, label: "Осталось " + amount, exact: fmt(task.dueAt) };
     }
 
     function contactText(contact) {
-      if (!contact) return "Контакты не указаны";
       return [contact.name, contact.phone].filter(Boolean).join(" · ") || contact.position || "Контакт без данных";
     }
 
-    function heading(title, description, actions = "", kicker = "") {
+    function heading(title, actions = "") {
       return `<header class="page-head">
-        <div class="page-head-copy">
-          ${kicker ? `<p class="page-kicker">${kicker}</p>` : ""}
-          <h1 tabindex="-1">${title}</h1>
-          ${description ? `<p class="page-description">${description}</p>` : ""}
-        </div>
+        <div class="page-head-copy"><h1 tabindex="-1">${title}</h1></div>
         ${actions ? `<div class="page-actions">${actions}</div>` : ""}
       </header>`;
     }
@@ -124,7 +120,7 @@
       return `<div class="empty-state">
         <span class="empty-icon">${icon("inbox")}</span>
         <h3>${title}</h3>
-        <p>${description}</p>
+        ${description ? `<p>${description}</p>` : ""}
         ${action || ""}
       </div>`;
     }
@@ -134,13 +130,12 @@
         (task) => !task.deletedAt && task.status !== "done" && task.extension && task.extension.status === "pending"
       ).length;
       const active = app.db.tasks.filter((task) => !task.deletedAt && task.status !== "done").length;
-      const available = app.db.tasks.filter((task) => !task.deletedAt && task.status === "new").length;
       const items = [
         {
           page: app.role === "console" ? "tasks" : "board",
-          label: app.role === "console" ? "Задачи" : "Мои задачи",
+          label: "Задачи",
           icon: "inbox",
-          count: app.role === "console" ? active : available,
+          count: active,
           alert: app.role === "console" && pending > 0
         },
         { page: "archive", label: "Архив", icon: "archive" },
@@ -168,7 +163,6 @@
             ${item.action ? `type="button" data-task-filter="${item.action}" aria-pressed="${item.active ? "true" : "false"}"` : ""}>
             <span class="metric-label">${item.label}</span>
             <strong class="metric-value">${item.value}</strong>
-            <span class="metric-hint">${item.hint || ""}</span>
           </${item.action ? "button" : "div"}>`
         )
         .join("")}</div>`;
@@ -180,32 +174,50 @@
         <span class="attention-icon">${icon("clock")}</span>
         <div class="attention-copy">
           <strong>${pending} ${plural(pending, "запрос", "запроса", "запросов")} на продление</strong>
-          <span>Техники ждут решения по срокам. Запросы видны в карточках задач.</span>
         </div>
         <button type="button" class="btn small secondary" data-task-filter="extension">Показать</button>
       </div>`;
     }
 
-    function taskRow(task, done) {
+    function panelWithDue(number, due, urgent, working) {
+      const panel = `<span class="task-panel" title="Пультовый номер">${esc(number)}</span>`;
+      if (due.kind === "done") {
+        const date = new Date(due.completedAt);
+        const stamp = due.completedAt && Number.isFinite(date.getTime())
+          ? `<time class="task-closed" datetime="${esc(date.toISOString())}" title="${esc(due.exact)}" aria-label="Закрыта ${esc(due.exact)}">
+              <span>${closedDate.format(date)}</span><span>${closedTime.format(date)}</span>
+            </time>`
+          : "";
+        return `<span class="task-identity">${panel}${stamp}</span>`;
+      }
+      const tone = due.kind === "late" ? " is-late" : due.kind === "soon" ? " is-soon" : "";
+      const timer = due.amount
+        ? `${icon("clock")}${esc(due.amount)}`
+        : urgentTasksEnabled() ? esc(due.label) : "";
+      return `<span class="task-identity">${panel}
+        ${urgent ? badge("Срочно", "danger") : ""}
+        ${working ? badge("В работе", "work") : ""}
+        ${timer ? `<span class="task-due${tone}" title="${esc(due.exact)}">${timer}</span>` : ""}
+      </span>`;
+    }
+
+    function taskRow(task, done = task.status === "done") {
       const contacts = taskContacts(task);
       const contact = primaryContact(contacts);
       const due = dueInfo(task);
-      const selected = app.selectedTaskId === task.id;
+      const badges = statusBadges(task, done, false, false);
       const result = String(task.result || "").trim();
       const comment = String(task.comment || "").trim();
-      const resultLine = done ? [result, comment].filter(Boolean).join(" · ") : "";
-      return `<button type="button" class="task-row${selected ? " is-selected" : ""}${task.urgent && !done ? " is-urgent" : ""}${late(task) && !done ? " is-overdue" : ""}"
-        data-registry-task="${esc(task.id)}" aria-pressed="${selected ? "true" : "false"}">
-        <span class="task-panel" title="Пультовый номер">${esc(taskPanel(task))}</span>
+      return `<button type="button" class="task-row${task.urgent && !done ? " is-urgent" : ""}${late(task) && !done ? " is-overdue" : ""}"
+        data-act="details" data-id="${esc(task.id)}" aria-haspopup="dialog">
+        ${panelWithDue(taskPanel(task), due, task.urgent, !done && task.status === "work")}
         <span class="task-main">
           <span class="task-title">${esc(taskAddress(task))}</span>
           <span class="task-fault">${esc(task.fault || "Неисправность не указана")}</span>
-          ${resultLine ? `<span class="task-result">${esc(resultLine)}</span>` : ""}
-          <span class="task-contact">${esc(contactText(contact))}</span>
-        </span>
-        <span class="task-side">
-          ${statusBadges(task, done)}
-          <span class="task-due${due.kind === "late" ? " is-late" : due.kind === "soon" ? " is-soon" : ""}" title="${esc(due.exact)}">${esc(done ? "Закрыта " + fmtCompact(task.completedAt) : due.label)}</span>
+          ${done && result ? `<span class="task-result">${esc(result)}</span>` : ""}
+          ${done && comment ? `<span class="task-comment">${esc(comment)}</span>` : ""}
+          ${contact ? `<span class="task-contact">${esc(contactText(contact))}</span>` : ""}
+          ${badges}
         </span>
         <span class="task-chevron" aria-hidden="true">${icon("chevron-right")}</span>
       </button>`;
@@ -227,54 +239,39 @@
       const page = Math.min(app.registryPage, max);
       const rows = tasks.slice(page * size, page * size + size);
       const label = done ? "Завершённые задачи" : "Активные задачи";
-      const sub = app.q ? `Поиск: «${esc(app.q)}»` : done ? "По дате закрытия" : "Сначала срочные и с ближайшим сроком";
-      return `<div class="registry-layout">
-        <section class="list-panel" aria-label="${label}">
-          <div class="list-head">
-            <div><span class="list-title">${label}</span><span class="list-count">${tasks.length}</span></div>
-            <span class="list-sub">${sub}</span>
-          </div>
+      return `<section class="list-panel" aria-label="${label}">
           <div class="task-list">
             ${rows.length ? rows.map((task) => taskRow(task, done)).join("") : empty(
               app.q ? "Ничего не найдено" : done ? "Архив пока пуст" : "Активных задач нет",
-              app.q ? "Измените запрос или сбросьте поиск." : done ? "Завершённые задачи появятся здесь." : "Новые обращения появятся здесь автоматически."
+              app.q ? "Измените запрос или сбросьте поиск." : ""
             )}
           </div>
           ${pagination(page, tasks.length, size, "registry-page")}
-        </section>
-        <aside class="inspector" id="registry-detail" aria-label="Подробности задачи">
-          <div class="inspector-empty">
-            <span class="empty-icon">${icon("panel")}</span>
-            <h2>Выберите задачу</h2>
-            <p>Здесь появятся контакты, срок, история и действия.</p>
-          </div>
-        </aside>
-      </div>`;
+        </section>`;
     }
 
     function archiveFilters() {
       const labels = [
-        ["all", "Все"],
+        ["all", "За всё время"],
         ["day", "Сутки"],
-        ["week", "Неделя"],
-        ["prevWeek", "Прошлая"],
-        ["month", "Месяц"],
-        ["prevMonth", "Прошлый"],
-        ["custom", "Период"]
+        ["week", "Эта неделя"],
+        ["prevWeek", "Прошлая неделя"],
+        ["month", "Этот месяц"],
+        ["prevMonth", "Прошлый месяц"],
+        ["custom", "Свой период"]
       ];
-      return `<div class="filter-bar archive-toolbar">
-        <div class="chip-group" role="group" aria-label="Период архива">
-          ${labels.map(([key, label]) => `<button type="button" class="chip${app.archiveFilter === key ? " is-active" : ""}" data-archive-filter="${key}" aria-pressed="${app.archiveFilter === key}">${label}</button>`).join("")}
-        </div>
-        <div class="archive-date-range">
-          <label class="date-field"><span>С</span><input type="date" data-archive-date="from" aria-label="Начало периода" value="${esc(app.archiveFrom)}"></label>
-          <label class="date-field"><span>По</span><input type="date" data-archive-date="to" aria-label="Конец периода" value="${esc(app.archiveTo)}"></label>
-        </div>
-        <label class="select-field"><span>Сортировка</span><select data-archive-sort aria-label="Сортировка архива">
+      return `<div class="archive-toolbar">
+        <label class="select-field"><select data-archive-filter aria-label="Период архива">
+          ${labels.map(([key, label]) => `<option value="${key}" ${app.archiveFilter === key ? "selected" : ""}>${label}</option>`).join("")}
+        </select></label>
+        <label class="select-field"><select data-archive-sort aria-label="Сортировка архива">
           <option value="recent" ${app.archiveSort === "recent" ? "selected" : ""}>Сначала новые</option>
           <option value="oldest" ${app.archiveSort === "oldest" ? "selected" : ""}>Сначала старые</option>
           <option value="panel" ${app.archiveSort === "panel" ? "selected" : ""}>По номеру</option>
         </select></label>
+        ${app.archiveFilter === "custom" ? `
+          <label class="date-field"><span>С</span><input type="date" data-archive-date="from" aria-label="Начало периода" value="${esc(app.archiveFrom)}"></label>
+          <label class="date-field"><span>По</span><input type="date" data-archive-date="to" aria-label="Конец периода" value="${esc(app.archiveTo)}"></label>` : ""}
       </div>`;
     }
 
@@ -303,101 +300,39 @@
       const filterLabel = { all: "Все активные", urgent: "Срочные", work: "В работе", overdue: "Просроченные", extension: "Запросы продления" }[activeFilter] || "Все активные";
       const head = heading(
         "Задачи",
-        "Активные обращения, сроки и контакты объектов.",
-        app.role === "console" ? `<button type="button" class="btn" data-act="new-task">${icon("plus")}Новая задача</button>` : "",
-        "Диспетчерская"
+        app.role === "console" ? `<button type="button" class="btn" data-act="new-task">${icon("plus")}Новая задача</button>` : ""
       );
       const countItems = [
-        { label: "Активные", value: all.length, hint: "Новые и в работе", action: "all", active: activeFilter === "all" },
-        { label: "В работе", value: counts.work, hint: "Взяты техником", action: "work", active: activeFilter === "work", kind: "work" }
+        { label: "Активные", value: all.length, action: "all", active: activeFilter === "all" },
+        { label: "В работе", value: counts.work, action: "work", active: activeFilter === "work", kind: "work" }
       ];
       if (urgentEnabled) {
         countItems.push(
-          { label: "Просрочено", value: counts.overdue, hint: "Срок истёк", action: "overdue", active: activeFilter === "overdue", kind: "danger" },
-          { label: "Срочные", value: counts.urgent, hint: "Высокий приоритет", action: "urgent", active: activeFilter === "urgent", kind: "danger" }
+          { label: "Срочные", value: counts.urgent, action: "urgent", active: activeFilter === "urgent", kind: "danger" },
+          { label: "Просрочено", value: counts.overdue, action: "overdue", active: activeFilter === "overdue", kind: "danger" }
         );
       }
-      return `${head}
+      return `<div class="task-board">
+        ${head}
         ${metrics(countItems)}
         ${attentionBar(counts.extension)}
-        <div class="result-bar">
+        ${activeFilter !== "all" ? `<div class="result-bar">
           <span class="result-current">${filterLabel}<b>${shown.length}</b></span>
-          ${activeFilter !== "all" ? `<button type="button" class="btn small text" data-task-filter="all">Сбросить фильтр</button>` : ""}
-        </div>
-        ${registry(shown, false)}`;
-    }
-
-    function techCard(task) {
-      const contact = primaryContact(taskContacts(task));
-      const due = dueInfo(task);
-      const pending = task.extension && task.extension.status === "pending";
-      return `<article class="board-card${task.urgent ? " is-urgent" : ""}${task.status === "work" ? " is-work" : ""}">
-        <div class="board-card-head">
-          <span class="task-panel">${esc(taskPanel(task))}</span>
-          ${statusBadges(task)}
-        </div>
-        <button type="button" class="board-card-body" data-act="details" data-id="${esc(task.id)}">
-          <span class="board-address">${esc(taskAddress(task))}</span>
-          <span class="board-fault">${esc(task.fault || "Неисправность не указана")}</span>
-          <span class="board-contact">${icon("phone")}${esc(contactText(contact))}</span>
-        </button>
-        <div class="board-card-foot">
-          <span class="task-due${due.kind === "late" ? " is-late" : due.kind === "soon" ? " is-soon" : ""}" title="${esc(due.exact)}">${esc(due.label)}</span>
-          <div class="board-actions">
-            ${task.status === "new" ? `<button type="button" class="btn small" data-act="take" data-id="${esc(task.id)}">Взять</button>` : ""}
-            ${task.status === "work" ? `<button type="button" class="btn small" data-act="finish" data-id="${esc(task.id)}">Завершить</button>` : ""}
-            <button type="button" class="btn small secondary" data-act="details" data-id="${esc(task.id)}">${pending ? "Запрос" : "Открыть"}</button>
-          </div>
-        </div>
-      </article>`;
-    }
-
-    function techPage() {
-      const urgentEnabled = urgentTasksEnabled();
-      const all = app.db.tasks.filter((task) => !task.deletedAt && task.status !== "done" && app.helpers.matches(task));
-      const available = all.filter((task) => task.status === "new").sort(
-        (a, b) => Number(!!b.urgent) - Number(!!a.urgent) || new Date(a.createdAt) - new Date(b.createdAt)
-      );
-      const work = all.filter((task) => task.status === "work").sort(
-        (a, b) => Number(!!late(b)) - Number(!!late(a)) || new Date(a.takenAt || a.createdAt) - new Date(b.takenAt || b.createdAt)
-      );
-      const countItems = [
-        { label: "Доступно", value: available.length, hint: "Можно взять", kind: "work" },
-        { label: "В работе", value: work.length, hint: "Открытые задачи" }
-      ];
-      if (urgentEnabled) {
-        countItems.push(
-          { label: "Срочные", value: all.filter((task) => task.urgent).length, hint: "Высокий приоритет", kind: "danger" },
-          { label: "Просрочено", value: all.filter((task) => late(task)).length, hint: "Требуют внимания", kind: "danger" }
-        );
-      }
-      return `${heading(
-        "Доска техника",
-        "Доступные задачи и работа в процессе. Данные обновляются автоматически.",
-        "",
-        "Смена"
-      )}
-        ${metrics(countItems)}
-        <div class="board">
-          <section class="board-column" aria-labelledby="board-available">
-            <header class="board-column-head"><div><span class="board-kicker">Очередь</span><h2 id="board-available">Доступные</h2></div><span class="list-count">${available.length}</span></header>
-            <div class="board-list">${available.length ? available.map(techCard).join("") : empty("Свободных задач нет", "Новые обращения появятся здесь автоматически.")}</div>
-          </section>
-          <section class="board-column" aria-labelledby="board-work">
-            <header class="board-column-head"><div><span class="board-kicker">В процессе</span><h2 id="board-work">В работе</h2></div><span class="list-count">${work.length}</span></header>
-            <div class="board-list">${work.length ? work.map(techCard).join("") : empty("Нет задач в работе", "Возьмите задачу из очереди, чтобы начать.")}</div>
-          </section>
-        </div>`;
+          <button type="button" class="btn small text" data-task-filter="all">Сбросить фильтр</button>
+        </div>` : ""}
+        ${registry(shown, false)}
+      </div>`;
     }
 
     function archivePage() {
       const tasks = visible(true);
       const message = archiveRangeMessage();
-      return `${heading("Архив", "Завершённые задачи, результаты работ и история обслуживания.", "", "Реестр")}
+      const count = `<span class="archive-count"><span class="sr-only">Всего задач: </span>${tasks.length}</span>`;
+      return `<div class="task-board">
+        ${heading("Архив", count)}
         ${archiveFilters()}
-        ${message ? `<p class="form-message" role="status">${esc(message)}</p>` : ""}
-        <div class="result-bar"><span class="result-current">Найдено<b>${tasks.length}</b></span><span class="result-note">${app.q ? `Поиск: «${esc(app.q)}»` : "По времени закрытия"}</span></div>
-        ${registry(tasks, true)}`;
+        ${message ? `<p class="form-message" role="status">${esc(message)}</p>` : registry(tasks, true)}
+      </div>`;
     }
 
     function directoryRow(object) {
@@ -411,7 +346,7 @@
           ${note ? `<span class="directory-note" title="${esc(note)}">${esc(note)}</span>` : ""}
           ${object.deleted ? '<span class="directory-deleted">Удалён из справочника</span>' : ""}
         </span>
-        <span class="directory-contact">${esc((contact && contact.phone) || "—")}</span>
+        <span class="directory-contact">${esc(contact?.phone || "—")}${contact?.name ? `<small>${esc(contact.name)}</small>` : ""}</span>
         <span class="directory-count" title="Задач по объекту">${app.helpers.taskCountForObject(object.id)}</span>
         <span class="directory-chevron" aria-hidden="true">${icon("chevron-right")}</span>
       </button>`;
@@ -444,7 +379,7 @@
         ? `<button type="button" class="btn" data-act="new-object">${icon("plus")}Новый объект</button>
            <button type="button" class="btn secondary" data-act="import-screenshot">${icon("image")}Импорт скриншота</button>`
         : "";
-      return `${heading("Справочник", "Объекты, контакты и история обслуживания.", actions, "База объектов")}
+      return `${heading("Справочник", actions)}
         <div class="directory-toolbar">
           <span class="directory-total">${objects.length} ${plural(objects.length, "объект", "объекта", "объектов")}${app.q ? ` по запросу «${esc(app.q)}»` : ""}</span>
           <label class="select-field"><span>Сортировка</span><select data-directory-sort aria-label="Сортировка объектов">
@@ -454,10 +389,10 @@
         </div>
         ${rows.length
           ? `<div class="directory-registry">
-              <div class="directory-head" aria-hidden="true"><span>Пультовый №</span><span>Объект</span><span>Телефон</span><span>Задач</span><span></span></div>
+              <div class="directory-head" aria-hidden="true"><span>Пультовый №</span><span>Адрес</span><span>Телефон</span><span>Задач</span><span></span></div>
               ${rows.map(directoryRow).join("")}
             </div>`
-          : empty(app.q ? "Ничего не найдено" : "Справочник пуст", app.q ? "Попробуйте номер, адрес, контакт или прежний номер." : "Добавьте первый объект или импортируйте карточку из скриншота.")}
+          : empty(app.q ? "Ничего не найдено" : "Справочник пуст", app.q ? "Попробуйте номер, адрес, контакт или прежний номер." : "")}
         ${pagination(Math.floor(app.directoryOffset / size), objects.length, size, "directory-page")}`;
     }
 
@@ -474,21 +409,16 @@
 
     function historyTask(task) {
       const done = task.status === "done";
-      const contact = primaryContact(taskContacts(task));
-      return `<article class="history-task">
-        <div class="history-task-head">
-          <span class="task-panel">${esc(taskPanel(task))}</span>
-          ${statusBadges(task, done)}
-          <time datetime="${esc(task.createdAt)}">${esc(fmtCompact(task.createdAt))}</time>
-        </div>
-        <h3>${esc(task.fault)}</h3>
-        <p class="history-contact">${esc(contactText(contact))}</p>
-        ${done && task.result ? `<div class="history-result"><strong>${esc(task.result)}</strong>${task.comment ? `<span>${esc(task.comment)}</span>` : ""}</div>` : ""}
-        <div class="history-task-foot">
-          <span>${done ? `Закрыта ${esc(fmtCompact(task.completedAt))}` : "Активная задача"}</span>
-          <button type="button" class="btn small secondary" data-act="details" data-id="${esc(task.id)}">Подробнее</button>
-        </div>
-      </article>`;
+      return `<button type="button" class="history-task" data-act="details" data-id="${esc(task.id)}" aria-haspopup="dialog">
+        ${statusBadges(task, done)}
+        <span class="detail-fault"><strong>Неисправность</strong>${esc(task.fault || "Неисправность не указана")}</span>
+        ${done ? `<span class="detail-result"><strong>Что сделано</strong>${esc(task.result || "Результат не указан")}</span>` : ""}
+        ${done && task.comment?.trim() ? `<span class="note-copy"><strong>Комментарий</strong>${esc(task.comment)}</span>` : ""}
+        <span class="history-task-foot">
+          <span>Создана <time datetime="${esc(task.createdAt)}">${esc(fmtCompact(task.createdAt))}</time></span>
+          ${done ? `<span>Закрыта <time datetime="${esc(task.completedAt)}">${esc(fmtCompact(task.completedAt))}</time></span>` : "<span>Активная задача</span>"}
+        </span>
+      </button>`;
     }
 
     function contactCards(rows) {
@@ -501,7 +431,10 @@
             <div class="contact-card-copy">
               <strong>${esc(contact.name || "Без имени")}</strong>
               <span>${esc(contact.position || "Контакт объекта")}</span>
-              ${contact.phone ? `<a class="phone-link" href="tel:${esc(dial)}">${icon("phone")}${esc(contact.phone)}</a>` : '<span class="contact-no-phone">Телефон не указан</span>'}
+              ${contact.phone ? `<div class="copy-row">
+                <a class="phone-link" href="tel:${esc(dial)}">${icon("phone")}${esc(contact.phone)}</a>
+                <button type="button" class="icon-btn" data-copy="${esc(contact.phone)}" aria-label="Скопировать номер ${esc(contact.phone)}" title="Скопировать номер телефона">${icon("copy")}</button>
+              </div>` : '<span class="contact-no-phone">Телефон не указан</span>'}
             </div>
           </div>`;
         })
@@ -524,9 +457,7 @@
       const changes = app.db.events
         .filter((event) => event.objectId === object.id && !event.taskId)
         .sort((a, b) => new Date(b.at) - new Date(a.at));
-      const numbers = [object.panel, ...(object.aliases || []).map((alias) => alias.number)].filter(Boolean);
-      const done = tasks.filter((task) => task.status === "done");
-      const active = tasks.filter((task) => task.status !== "done");
+      const previousNumbers = [...new Set((object.aliases || []).map((alias) => alias.number).filter(number => number && number !== object.panel))];
       const contacts = normalizedContacts(object);
       const counts = new Map();
       for (const task of tasks) {
@@ -540,147 +471,125 @@
       const back = `<button type="button" class="back-link" data-act="back">${icon("arrow-left")}Справочник</button>`;
       return `${back}
         <header class="object-head">
-          <div class="object-title">
-            <div class="object-panel-line"><span class="task-panel task-panel--large">${esc(object.panel)}</span>${object.deleted ? '<span class="badge badge--danger">Удалён</span>' : `<span class="badge badge--done">${active.length ? "На обслуживании" : "Без активных задач"}</span>`}</div>
-            <h1 tabindex="-1">${esc(object.address || "Адрес не указан")}</h1>
-            <p>${numbers.length > 1 ? `Текущий и ${numbers.length - 1} ${plural(numbers.length - 1, "прежний номер", "прежних номера", "прежних номеров")}` : "Карточка объекта и история обслуживания"}</p>
-          </div>
-          ${app.role === "console" ? `<div class="page-actions"><button type="button" class="btn secondary" data-act="edit-object" data-id="${esc(object.id)}">${icon("edit")}Редактировать</button></div>` : ""}
+          <h1 class="task-panel task-panel--large" tabindex="-1" aria-label="Пульт ${esc(object.panel)}">${esc(object.panel)}</h1>
+          ${app.role === "console" ? `<button type="button" class="btn secondary" data-act="edit-object" data-id="${esc(object.id)}">${icon("edit")}Редактировать</button>` : ""}
         </header>
         ${object.deleted ? '<div class="notice notice--warning">Запись удалена из справочника. История задач сохранена.</div>' : ""}
-        <div class="object-stats">
-          <div><span>Текущий номер</span><strong>${esc(object.panel)}</strong></div>
-          <div><span>Активные задачи</span><strong>${active.length}</strong></div>
-          <div><span>Завершено</span><strong>${done.length}</strong></div>
-          <div><span>Контакты</span><strong>${contacts.length}</strong></div>
-        </div>
         <div class="object-layout">
-          <div class="object-main">
-            <section class="panel">
-              <header class="panel-head"><h2>Контакты</h2><span>${contacts.length}</span></header>
-              ${contactCards(contacts)}
-            </section>
-            <section class="panel">
-              <header class="panel-head"><h2>Примечание</h2></header>
-              ${object.note ? `<p class="note-copy">${esc(object.note)}</p>` : '<p class="muted-copy">Примечание не заполнено.</p>'}
-            </section>
-            <section class="panel">
-              <header class="panel-head"><h2>История задач</h2><span>${tasks.length}</span></header>
-              ${pageTasks.length ? `<div class="history-list">${pageTasks.map(historyTask).join("")}</div>` : empty("История пока пуста", "Создание и выполнение задач появятся здесь.")}
-              ${tasks.length > 50 ? `<div class="pagination">
-                <button type="button" class="btn small secondary" data-object-history-page="prev" ${app.objectHistoryPage === 0 ? "disabled" : ""}>Назад</button>
-                <span>Страница ${app.objectHistoryPage + 1} из ${totalPages}</span>
-                <button type="button" class="btn small secondary" data-object-history-page="next" ${app.objectHistoryPage + 1 >= totalPages ? "disabled" : ""}>Далее</button>
-              </div>` : ""}
-            </section>
-          </div>
-          <aside class="object-side">
-            <section class="panel">
-              <header class="panel-head"><h2>Номера</h2></header>
-              <div class="number-list">${numbers.map((number, index) => `<div class="number-row"><span>${esc(number)}</span><small>${index === 0 ? "текущий" : "прежний"}</small></div>`).join("")}</div>
-            </section>
-            <section class="panel">
-              <header class="panel-head"><h2>Сводка неисправностей</h2></header>
-              <div class="fault-list">${[...new Set([...faultSummaryDefaults, ...counts.keys()])].map((fault) => {
-                const value = counts.get(fault) || 0;
-                return `<div class="fault-row"><span>${esc(fault)}</span><span class="fault-track"><i style="width:${Math.round((value / maxCount) * 100)}%"></i></span><b>${value}</b></div>`;
-              }).join("")}</div>
-            </section>
-            ${changes.length ? `<details class="fold panel fold-panel"><summary>Журнал изменений <span>${changes.length}</span></summary><div class="timeline">${changes.map((event) => eventItem(event)).join("")}</div></details>` : ""}
-          </aside>
+          <section class="panel">
+            <header class="panel-head"><h2>Адрес</h2></header>
+            ${object.address ? `<p class="note-copy copy-row">
+              <span>${esc(object.address)}</span>
+              <button type="button" class="icon-btn" data-copy="${esc(object.address)}" aria-label="Скопировать адрес" title="Скопировать адрес">${icon("copy")}</button>
+            </p>` : '<p class="muted-copy">Адрес не указан.</p>'}
+          </section>
+          <section class="panel">
+            <header class="panel-head"><h2>Контакты</h2><span>${contacts.length}</span></header>
+            ${contactCards(contacts)}
+          </section>
+          <section class="panel">
+            <header class="panel-head"><h2>Примечание</h2></header>
+            ${object.note ? `<p class="note-copy">${esc(object.note)}</p>` : '<p class="muted-copy">Примечание не заполнено.</p>'}
+          </section>
+          <section class="panel">
+            <header class="panel-head"><h2>История пультовых номеров</h2></header>
+            ${previousNumbers.length ? `<div class="number-list">${previousNumbers.map(number => `<div class="number-row"><span>${esc(number)}</span><small>прежний</small></div>`).join("")}</div>` : '<p class="muted-copy">Номер не менялся.</p>'}
+          </section>
+          ${changes.length ? `<details class="fold panel fold-panel"><summary>Журнал изменений <span>${changes.length}</span></summary><div class="timeline">${changes.map((event) => eventItem(event)).join("")}</div></details>` : ""}
+          <section class="panel">
+            <header class="panel-head"><h2>Сводка неисправностей</h2></header>
+            <div class="fault-list">${[...new Set([...faultSummaryDefaults, ...counts.keys()])].map((fault) => {
+              const value = counts.get(fault) || 0;
+              return `<div class="fault-row"><span>${esc(fault)}</span><span class="fault-track"><i style="width:${Math.round((value / maxCount) * 100)}%"></i></span><b>${value}</b></div>`;
+            }).join("")}</div>
+          </section>
+          <section class="panel">
+            <header class="panel-head"><h2>История задач</h2><span>${tasks.length}</span></header>
+            ${pageTasks.length ? `<div class="history-list">${pageTasks.map(historyTask).join("")}</div>` : empty("История пока пуста")}
+            ${tasks.length > 50 ? `<div class="pagination">
+              <button type="button" class="btn small secondary" data-object-history-page="prev" ${app.objectHistoryPage === 0 ? "disabled" : ""}>Назад</button>
+              <span>Страница ${app.objectHistoryPage + 1} из ${totalPages}</span>
+              <button type="button" class="btn small secondary" data-object-history-page="next" ${app.objectHistoryPage + 1 >= totalPages ? "disabled" : ""}>Далее</button>
+            </div>` : ""}
+          </section>
         </div>`;
     }
 
-    function switchControl(attribute, checked, label) {
-      return `<label class="switch"><input type="checkbox" ${attribute} ${checked ? "checked" : ""}><span class="switch-track" aria-hidden="true"></span><span class="switch-label">${label}</span></label>`;
+    function toggleRow(title, attribute, checked) {
+      return settingRow(title, `<label class="switch"><input type="checkbox" aria-label="${title}" ${attribute} ${checked ? "checked" : ""}><span class="switch-track" aria-hidden="true"></span></label>`);
     }
 
-    function settingRow(title, description, control) {
-      return `<div class="setting-row"><div class="setting-copy"><h3>${title}</h3><p>${description}</p></div><div class="setting-control">${control}</div></div>`;
+    function settingRow(title, control, value = "") {
+      return `<div class="setting-row"><div class="setting-copy"><h3>${title}</h3>${value ? `<p>${value}</p>` : ""}</div><div class="setting-control">${control}</div></div>`;
     }
 
-    function settingsGroup(title, description, rows) {
-      return `<section class="settings-group"><header><h2>${title}</h2>${description ? `<p>${description}</p>` : ""}</header><div class="settings-rows">${rows}</div></section>`;
+    function settingsGroup(title, rows) {
+      return `<section class="settings-group"><header><h2>${title}</h2></header><div class="settings-rows">${rows}</div></section>`;
     }
 
     function settingsPage() {
       const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+      const palette = document.documentElement.dataset.palette || "blue";
+      const paletteOptions = [["blue", "Синий"], ["indigo", "Индиго"], ["graphite", "Графит"]];
       const appearance = [
         settingRow(
           "Тема",
-          "Светлая для дневной смены, тёмная для работы в помещении с низким освещением.",
           `<div class="segmented" role="group" aria-label="Цветовая тема">
             <button type="button" class="segmented-option${theme === "light" ? " is-active" : ""}" data-theme-choice="light" aria-pressed="${theme === "light"}">${icon("sun")}Светлая</button>
             <button type="button" class="segmented-option${theme === "dark" ? " is-active" : ""}" data-theme-choice="dark" aria-pressed="${theme === "dark"}">${icon("moon")}Тёмная</button>
           </div>`
         ),
         settingRow(
-          "Анимация",
-          "Мягкая пульсация индикатора задач в работе. Отключите для полностью статичного интерфейса.",
-          switchControl("data-animation-toggle", app.helpers.animationsEnabled(), "Показывать")
+          "Цветовая палитра",
+          `<div class="segmented palette-options" role="group" aria-label="Цветовая палитра">
+            ${paletteOptions.map(([id, name]) => `<button type="button" class="segmented-option${palette === id ? " is-active" : ""}" data-palette-choice="${id}" aria-pressed="${palette === id}"><span aria-hidden="true"></span>${name}</button>`).join("")}
+          </div>`
         ),
         settingRow(
           "Масштаб интерфейса",
-          "Шаг 10%, диапазон 50–200%. Настройка действует на всё приложение.",
           `<div class="stepper" role="group" aria-label="Масштаб интерфейса">
             <button type="button" class="icon-btn" data-scale="down" aria-label="Уменьшить масштаб на 10%" ${app.uiScale <= 0.5 ? "disabled" : ""}>−</button>
             <output class="stepper-value" aria-live="polite">${Math.round(app.uiScale * 100)}%</output>
             <button type="button" class="icon-btn" data-scale="up" aria-label="Увеличить масштаб на 10%" ${app.uiScale >= 2 ? "disabled" : ""}>+</button>
-            <button type="button" class="btn small text" data-scale="reset" ${app.uiScale === 1 ? "disabled" : ""}>Сбросить</button>
+            <button type="button" class="icon-btn" data-scale="reset" title="Сбросить масштаб" aria-label="Сбросить масштаб до 100%" ${app.uiScale === 1 ? "disabled" : ""}>${icon("refresh")}</button>
           </div>`
         )
       ].join("");
 
       const taskRows = app.role === "console"
         ? [
-            settingRow(
-              "Срочные задачи",
-              "Разрешает отмечать новые задачи как срочные. Уже созданные задачи не меняются.",
-              switchControl("data-feature-toggle=\"smena.urgentTasks.v1\"", app.helpers.urgentTasksEnabled(), "Разрешить")
-            ),
-            settingRow(
-              "Срок выполнения",
-              "Разрешает выбирать срок при создании задачи. Существующие сроки сохраняются.",
-              switchControl("data-feature-toggle=\"smena.deadlines.v1\"", app.helpers.deadlinesEnabled(), "Разрешить")
-            )
+            toggleRow("Срочные задачи", 'data-feature-toggle="smena.urgentTasks.v1"', app.helpers.urgentTasksEnabled()),
+            toggleRow("Срок выполнения", 'data-feature-toggle="smena.deadlines.v1"', app.helpers.deadlinesEnabled())
           ].join("")
         : "";
 
       const session = settingRow(
-        "Текущий сеанс",
-        `${esc(app.staffName || "Сотрудник")} · ${app.role === "console" ? "Пульт" : "Техник"}. Выход потребует повторного входа.`,
-        `<button type="button" class="btn secondary" data-act="logout-app">${icon("log-out")}Выйти</button>`
+        app.role === "console" ? "Пульт" : "Техник",
+        `<button type="button" class="btn secondary" data-act="logout-app">${icon("log-out")}Выйти</button>`,
+        app.staffName && app.staffName.trim() !== "Смена" ? esc(app.staffName) : ""
       );
       const backup = settingRow(
         "Резервная копия",
-        app.role === "console" ? "Экспорт и импорт общей базы. Файл шифруется отдельным паролем." : "Экспорт общей базы. Импорт доступен пульту.",
-        `<button type="button" class="btn secondary" data-act="backup">${icon("download")}Импорт и экспорт</button>`
-      );
-      const storage = settingRow(
-        "Общая база",
-        `Supabase · ${app.db.objects.length} ${plural(app.db.objects.length, "объект", "объекта", "объектов")} · ${app.db.tasks.length} ${plural(app.db.tasks.length, "задача", "задачи", "задач")} · ${app.db.events.length} ${plural(app.db.events.length, "событие", "события", "событий")}.`,
-        `<span class="status-pill">${icon("database")}Общая база</span>`
+        `<button type="button" class="btn secondary" data-act="backup">${icon("download")}${app.role === "console" ? "Импорт и экспорт" : "Экспорт"}</button>`
       );
       const danger = app.role === "console"
         ? settingRow(
             "Корзина",
-            `В корзине ${app.helpers.allTrash().length} ${plural(app.helpers.allTrash().length, "задача", "задачи", "задач")}. Хранение 30 дней.`,
-            `<button type="button" class="btn secondary" data-act="open-trash">${icon("trash")}Открыть</button>`
+            `<button type="button" class="btn secondary" data-act="open-trash">${icon("trash")}Открыть</button>`,
+            `${app.helpers.allTrash().length} ${plural(app.helpers.allTrash().length, "задача", "задачи", "задач")} · 30 дней`
           ) +
           settingRow(
             "Сброс на устройстве",
-            "Возвращает личные настройки и завершает сеанс. Общая база не удаляется.",
             `<button type="button" class="btn danger-outline" data-act="reset-all">Сбросить</button>`
           )
         : "";
 
-      return `${heading("Настройки", "Внешний вид, сеанс и управление общей базой.", "", "Рабочее пространство")}
+      return `${heading("Настройки")}
         <div class="settings-layout">
-          ${settingsGroup("Внешний вид", "Персональные настройки этого устройства.", appearance)}
-          ${taskRows ? settingsGroup("Задачи", "Общие правила для новых обращений.", taskRows) : ""}
-          ${settingsGroup("Сеанс", "", session)}
-          ${settingsGroup("Данные", "Состояние общего хранилища и резервные копии.", storage + backup)}
-          ${danger ? settingsGroup("Обслуживание", "Операции, требующие внимания.", danger) : ""}
+          ${settingsGroup("Внешний вид", appearance)}
+          ${taskRows ? settingsGroup("Новые задачи", taskRows) : ""}
+          ${settingsGroup("Данные и обслуживание", backup + danger)}
+          ${settingsGroup("Сеанс", session)}
         </div>`;
     }
 
@@ -704,7 +613,7 @@
         actions.push(`<button type="button" class="btn${pending ? " secondary" : ""}" data-act="finish" data-id="${esc(task.id)}">Завершить с пульта</button>`);
       }
       if (object) actions.push(`<button type="button" class="btn secondary" data-act="object-history" data-id="${esc(task.id)}">История объекта</button>`);
-      if (app.role === "console") actions.push(`<button type="button" class="btn text danger-text" data-act="trash-task" data-id="${esc(task.id)}">В корзину</button>`);
+      if (app.role === "console") actions.push(`<button type="button" class="btn danger-outline" data-act="trash-task" data-id="${esc(task.id)}">В корзину</button>`);
       return `<div class="task-detail-actions">${actions.join("")}</div>`;
     }
 
@@ -723,30 +632,29 @@
       const extension = task.extension;
       const content = `
         <div class="detail-body">
-          <div class="detail-top">
-            ${statusBadges(task, done)}
-            <span class="detail-number">${esc(panel)}</span>
-          </div>
-          <h2 class="detail-fault">${esc(task.fault || "Неисправность не указана")}</h2>
           <div class="detail-address-row">
             <span>${esc(address)}</span>
-            <button type="button" class="icon-btn" data-copy="${esc(address)}" aria-label="Копировать адрес" title="Копировать адрес">${icon("copy")}</button>
-            <button type="button" class="icon-btn" data-copy="${esc(panel)}" aria-label="Копировать номер" title="Копировать номер">${icon("hash")}</button>
+            <button type="button" class="icon-btn" data-copy="${esc(address)}" aria-label="Скопировать адрес" title="Скопировать адрес">${icon("copy")}</button>
           </div>
+          <div class="detail-fault"><h3>Неисправность</h3>${esc(task.fault || "Неисправность не указана")}</div>
+          ${done ? `<div class="detail-result"><h3>Что сделано</h3>${esc(task.result || "Результат не указан")}</div>` : ""}
+          ${done && task.comment ? `<section class="detail-section"><h3>Комментарий</h3><p class="note-copy">${esc(task.comment)}</p></section>` : ""}
           ${pending ? `<div class="request-banner">
             <div class="request-copy"><span class="badge badge--warning">${icon("clock")}Запрос продления</span>
               <strong>${extension.hours ? `Техник просит +${extension.hours} ч` : "Техник просит снять срок"}</strong>
               ${extension.comment ? `<p>${esc(extension.comment)}</p>` : ""}
             </div>
-            ${app.role === "console" ? `<button type="button" class="btn small" data-act="review" data-id="${esc(task.id)}">Рассмотреть</button>` : '<span class="request-wait">Ожидает пульта</span>'}
+            ${app.role === "tech" ? '<span class="request-wait">Ожидает пульта</span>' : ""}
           </div>` : ""}
           <div class="fact-grid">
             ${fact("Создана", esc(fmt(task.createdAt)))}
-            ${fact("Срок", task.dueAt ? esc(fmt(task.dueAt)) : "Без срока", `<span class="fact-note${due.kind === "late" ? " is-late" : ""}">${esc(done ? "" : due.label)}</span>`)}
-            ${done ? fact("Закрыта", esc(fmt(task.completedAt))) : fact("Взята", task.takenAt ? esc(fmt(task.takenAt)) : "Ещё не взята")}
-            ${done ? fact("Результат", esc(task.result || "Не указан")) : fact("Статус", task.status === "work" ? "В работе" : "Ожидает техника")}
+            ${fact("Взята", task.takenAt ? esc(fmt(task.takenAt)) : done ? "Нет данных" : "Ещё не взята")}
+            ${fact("Статус", done ? "Завершена" : task.status === "work" ? "В работе" : "Ожидает техника")}
+            ${done ? fact("Закрыта", esc(fmt(task.completedAt))) : ""}
+            ${task.dueAt
+              ? fact("Срок", esc(fmt(task.dueAt)), done ? "" : `<span class="task-due is-${due.kind}">${esc(due.label)}</span>`)
+              : !done && urgentTasksEnabled() ? fact("Срок", "Без срока") : ""}
           </div>
-          ${done && task.comment ? `<section class="detail-section"><h3>Комментарий</h3><p class="note-copy">${esc(task.comment)}</p></section>` : ""}
           <section class="detail-section">
             <div class="section-line"><h3>Контакты</h3><span>${contacts.length}</span></div>
             ${contactCards(contacts)}
@@ -759,9 +667,9 @@
           </section>
         </div>`;
       return {
-        panel,
-        kicker: done ? "Архив" : pending ? "Требует решения" : "Задача",
-        title: `Задача ${panel}`,
+        badges: !done && task.urgent ? `<span class="badges">${badge("Срочно", "danger")}</span>` : "",
+        kicker: done ? "Архив" : "Задача",
+        title: `Пульт ${panel}`,
         content,
         actions: detailActions(task)
       };
@@ -773,7 +681,6 @@
       empty,
       metrics,
       tasksPage,
-      techPage,
       archivePage,
       directoryPage,
       objectPage,

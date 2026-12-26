@@ -1,7 +1,7 @@
 
 (()=>{"use strict";
 const KEY="smena.dispatch.v1",UI_SCALE_KEY="smena.uiScale.v1",SHUNT_FAULT="Подрабатывает шлейф",faults=["НРТ","ПС в тревоге","Не могут сдать под охрану",SHUNT_FAULT,"Не работает КТС брелок"],faultSummaryDefaults=["НРТ","ПС в тревоге","Не могут сдать под охрану",SHUNT_FAULT,"КТС"],results=["Заменил датчик Astra 8","Заменил датчик КРС","Заменил считыватель ключа","Заменил комплект Astra R","Заменил датчик Astra 7","Заменил датчик Astra 621","Свой вариант"];
-const TRASH_TTL=30*24*60*60*1000,LOCAL_STORAGE_ESTIMATE=5*1024*1024; let db={version:1,objects:[],tasks:[],events:[]},secureKey=null,persistenceBusy=0,appUnlocked=false,uiScale=readScale(),role="console",page=role==="console"?"tasks":"board",picked=null,fromPage="directory",q="",toastTimer,resizeTimer,taskFilter="all",archiveFilter="all",archiveSort="recent",archiveFrom="",archiveTo="",taskCountsByObject=new Map(),objectById=new Map(),selectedTaskId=null,registryPage=0,objectHistoryPage=0,historyObjectId=null,staffName="";
+const TRASH_TTL=30*24*60*60*1000,LOCAL_STORAGE_ESTIMATE=5*1024*1024; let db={version:1,objects:[],tasks:[],events:[]},secureKey=null,persistenceBusy=0,appUnlocked=false,uiScale=readScale(),role="console",page=role==="console"?"tasks":"board",picked=null,fromPage="directory",q="",toastTimer,resizeTimer,taskFilter="all",archiveFilter="all",archiveSort="recent",archiveFrom="",archiveTo="",taskCountsByObject=new Map(),objectById=new Map(),registryPage=0,objectHistoryPage=0,historyObjectId=null,staffName="";
 const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),id=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2),now=()=>new Date().toISOString();
 const views = window.SmenaViews.create({
   get db() { return db; },
@@ -15,7 +15,6 @@ const views = window.SmenaViews.create({
   get archiveSort() { return archiveSort; },
   get archiveFrom() { return archiveFrom; },
   get archiveTo() { return archiveTo; },
-  get selectedTaskId() { return selectedTaskId; },
   get registryPage() { return registryPage; },
   get objectHistoryPage() { return objectHistoryPage; },
   set objectHistoryPage(value) { objectHistoryPage = value; },
@@ -32,7 +31,7 @@ const views = window.SmenaViews.create({
   helpers: {
     esc, fmt, late, obj, icon, normalizedContacts, primaryContact, taskCountForObject,
     faultSummaryCategory, faultSummaryDefaults, directoryContains, directoryNormalize,
-    archiveRangeMessage, visible, matches, animationsEnabled, urgentTasksEnabled,
+    archiveRangeMessage, visible, matches, urgentTasksEnabled,
     deadlinesEnabled, allTrash
   }
 });
@@ -90,8 +89,8 @@ function resetNavigationHistory(){appNavTrail=[currentNavigation()];appNavIndex=
 function saveNavigation(){const state=currentNavigation();if(appNavIndex<0){appNavTrail=[state];appNavIndex=0}else appNavTrail[appNavIndex]=state;try{history.replaceState({...state,appNavIndex},"")}catch{}syncNavigationButtons()}
 function pushNavigation(){const state=currentNavigation();if(appNavIndex<0){appNavTrail=[state];appNavIndex=0;try{history.replaceState({...state,appNavIndex},"")}catch{}}else{appNavTrail=appNavTrail.slice(0,appNavIndex+1);appNavTrail.push(state);appNavIndex++;try{history.pushState({...state,appNavIndex},"")}catch{}}syncNavigationButtons()}
 function syncToolbarActions(){const actions=$("#toolbar-actions");if(actions)actions.hidden=role!=="console"||page!=="directory"}
-window.addEventListener("popstate",e=>{let state=e.state;if(!appUnlocked||!state||!state.smenaNavigation)return;appNavIndex=Number.isInteger(state.appNavIndex)?state.appNavIndex:Math.max(0,appNavIndex-1);appNavTrail[appNavIndex]=state;page=state.page==="tasks"||state.page==="board"?(role==="console"?"tasks":"board"):state.page;picked=state.picked||null;fromPage=state.fromPage||"directory";q=state.q||"";taskFilter=["urgent","work","overdue","extension"].includes(state.taskFilter)?state.taskFilter:"all";archiveFilter=state.archiveFilter||"all";archiveFrom=state.archiveFrom||"";archiveTo=state.archiveTo||"";selectedTaskId=null;registryPage=0;$("#search").value=q;render();window.scrollTo(0,state.scrollY||0);syncNavigationButtons()});
-function rangeFor(filter){let nowDate=new Date(),start,end;if(filter==="day"){end=new Date(nowDate);end.setSeconds(0,0);start=new Date(end.getTime()-24*36e5);return{start,end:new Date(end.getTime()+1)}}let weekStart=new Date(nowDate),days=(weekStart.getDay()+6)%7;weekStart.setDate(weekStart.getDate()-days);weekStart.setHours(0,0,0,0);if(filter==="week"){start=weekStart;end=new Date(weekStart);end.setDate(end.getDate()+7);end.setHours(0,0,0,0)}else if(filter==="prevWeek"){end=new Date(weekStart);end.setHours(0,0,0,0);start=new Date(end);start.setDate(start.getDate()-7);start.setMinutes(0)}else if(filter==="month"){start=new Date(nowDate.getFullYear(),nowDate.getMonth(),1,0,0,0,0);end=new Date(nowDate.getFullYear(),nowDate.getMonth()+1,1,0,0,0,0)}else if(filter==="prevMonth"){start=new Date(nowDate.getFullYear(),nowDate.getMonth()-1,1,0,0,0,0);end=new Date(nowDate.getFullYear(),nowDate.getMonth(),1,0,0,0,0)}return{start,end}}
+window.addEventListener("popstate",e=>{let state=e.state;if(!appUnlocked||!state||!state.smenaNavigation)return;appNavIndex=Number.isInteger(state.appNavIndex)?state.appNavIndex:Math.max(0,appNavIndex-1);appNavTrail[appNavIndex]=state;page=state.page==="tasks"||state.page==="board"?(role==="console"?"tasks":"board"):state.page;picked=state.picked||null;fromPage=state.fromPage||"directory";q=state.q||"";taskFilter=["urgent","work","overdue","extension"].includes(state.taskFilter)?state.taskFilter:"all";archiveFilter=state.archiveFilter||"all";archiveFrom=state.archiveFrom||"";archiveTo=state.archiveTo||"";registryPage=0;$("#search").value=q;render();window.scrollTo(0,state.scrollY||0);syncNavigationButtons()});
+function rangeFor(filter){let nowDate=new Date(),start,end;if(filter==="day"){start=new Date(nowDate.getTime()-24*36e5);return{start,end:new Date(nowDate.getTime()+1)}}let weekStart=new Date(nowDate),days=(weekStart.getDay()+6)%7;weekStart.setDate(weekStart.getDate()-days);weekStart.setHours(0,0,0,0);if(filter==="week"){start=weekStart;end=new Date(weekStart);end.setDate(end.getDate()+7);end.setHours(0,0,0,0)}else if(filter==="prevWeek"){end=new Date(weekStart);end.setHours(0,0,0,0);start=new Date(end);start.setDate(start.getDate()-7);start.setMinutes(0)}else if(filter==="month"){start=new Date(nowDate.getFullYear(),nowDate.getMonth(),1,0,0,0,0);end=new Date(nowDate.getFullYear(),nowDate.getMonth()+1,1,0,0,0,0)}else if(filter==="prevMonth"){start=new Date(nowDate.getFullYear(),nowDate.getMonth()-1,1,0,0,0,0);end=new Date(nowDate.getFullYear(),nowDate.getMonth(),1,0,0,0,0)}return{start,end}}
 function customArchiveRange(){if(!archiveFrom||!archiveTo||archiveFrom>archiveTo)return null;let start=new Date(archiveFrom+"T00:00:00"),end=new Date(archiveTo+"T00:00:00");if(Number.isNaN(start.getTime())||Number.isNaN(end.getTime()))return null;end.setDate(end.getDate()+1);return{start,end}}
 function archiveRangeMessage(){if(archiveFilter!=="custom")return"";if(!archiveFrom||!archiveTo)return"Укажите начало и конец периода.";if(archiveFrom>archiveTo)return"Начало периода позже окончания.";return""}
 function visible(done){let ts=db.tasks.filter(t=>!t.deletedAt&&(t.status==="done")===done&&matches(t));if(done&&archiveFilter!=="all"){let range=archiveFilter==="custom"?customArchiveRange():rangeFor(archiveFilter);ts=range?ts.filter(t=>{let at=t.completedAt?new Date(t.completedAt):null;return at&&at>=range.start&&at<range.end}):[]}return ts.sort((a,b)=>done?(archiveSort==="panel"?String(obj(a)?.panel||a.panelSnapshot||"").localeCompare(String(obj(b)?.panel||b.panelSnapshot||""),"ru",{numeric:true}):(archiveSort==="oldest"?1:-1)*(new Date(a.completedAt||a.createdAt)-new Date(b.completedAt||b.createdAt))):(b.urgent-a.urgent)||new Date(b.createdAt)-new Date(a.createdAt))}
@@ -100,11 +99,9 @@ function primaryContact(rows){rows=(rows||[]).slice().sort((a,b)=>((b.position||
 function faultFormValue(value){value=String(value||"").trim();return value==="ОС"?"Не могут сдать под охрану":value==="ПС"?"ПС в тревоге":value}
 function faultSummaryCategory(value){value=String(value||"").trim();if(value.toLocaleUpperCase("ru-RU").includes("КТС"))return"КТС";if(value==="ОС")return"Не могут сдать под охрану";if(value==="ПС")return"ПС в тревоге";if(value.toLocaleLowerCase("ru-RU").startsWith(SHUNT_FAULT.toLocaleLowerCase("ru-RU")))return SHUNT_FAULT;return value}
 function shuntFaultDetail(value){const normalized=faultFormValue(value);if(!normalized.startsWith(SHUNT_FAULT))return"";return normalized.slice(SHUNT_FAULT.length).replace(/^\s*(?:[·:№#-]\s*)?/,"").trim()}
-function heading(title, description, actions) { return views.heading(title, description, actions); }
 function empty(title, description, action) { return views.empty(title, description, action); }
-function archiveFilters() { return ""; }
 
-function tasksPage() { return role === "console" ? views.tasksPage() : views.techPage(); }
+function tasksPage() { return views.tasksPage(); }
 function archivePage() { return views.archivePage(); }
 // Directory registry: bounded DOM, stable sorting and format-tolerant search.
 let directoryOffset=0,directoryQuery="",directorySort="panel";
@@ -121,7 +118,7 @@ function detail(label,value){return '<div class="detail"><div class="dlabel">'+l
 function contactDetail(label,rows){return '<div class="detail"><div class="dlabel">'+label+'</div><div class="dvalue">'+(rows&&rows.length?contactRowsHtml(rows):'Не указаны')+'</div></div>'}
 function objectPage() { return views.objectPage(); }
 const BACKUP_FORMAT="smena.local-backup",BACKUP_VERSION=1;
-const ANIMATION_KEY="smena.animations.v1",URGENT_TASKS_KEY="smena.urgentTasks.v1",DEADLINES_KEY="smena.deadlines.v1";const OPTIONAL_BACKUP_SETTINGS=new Set([ANIMATION_KEY,URGENT_TASKS_KEY,DEADLINES_KEY]);const BACKUP_SETTINGS=["smena.role","smena.theme.v1",UI_SCALE_KEY,"smena.sidebar.v1",ANIMATION_KEY,URGENT_TASKS_KEY,DEADLINES_KEY];
+const LEGACY_ANIMATION_KEY="smena.animations.v1",URGENT_TASKS_KEY="smena.urgentTasks.v1",DEADLINES_KEY="smena.deadlines.v1";const PALETTE_KEY="smena.palette.v1";const OPTIONAL_BACKUP_SETTINGS=new Set([PALETTE_KEY,URGENT_TASKS_KEY,DEADLINES_KEY]);const BACKUP_SETTINGS=["smena.role","smena.theme.v1",PALETTE_KEY,UI_SCALE_KEY,"smena.sidebar.v1",URGENT_TASKS_KEY,DEADLINES_KEY];
 const BACKUP_LIMIT=128*1024*1024;
 function backupError(message){throw new Error(message)}
 function validateBackup(value){
@@ -155,7 +152,7 @@ function validateBackup(value){
   if(!data.events.every(e=>record(e)&&validId(e.id)&&objectIds.has(e.objectId)&&str(e.text)&&date(e.at)&&
       (e.taskId==null||taskObjects.get(e.taskId)===e.objectId))||!uniqueIds(data.events))
     backupError("Повреждена история событий или связи с задачами.");
-  const allowed={"smena.role":["console","tech"],"smena.theme.v1":["light","dark"],"smena.sidebar.v1":["compact","full"],"smena.animations.v1":["on","off"],"smena.urgentTasks.v1":["on","off"],"smena.deadlines.v1":["on","off"]};
+  const allowed={"smena.role":["console","tech"],"smena.theme.v1":["light","dark"],[PALETTE_KEY]:["blue","indigo","graphite"],"smena.sidebar.v1":["compact","full"],"smena.urgentTasks.v1":["on","off"],"smena.deadlines.v1":["on","off"]};
   for(const key of BACKUP_SETTINGS){
     if(!Object.prototype.hasOwnProperty.call(settings,key)&&!OPTIONAL_BACKUP_SETTINGS.has(key))backupError("В копии отсутствует часть настроек.");
     if(!Object.prototype.hasOwnProperty.call(settings,key))continue;
@@ -182,7 +179,7 @@ async function exportBackup(){
 }
 
 function backupDialog(){
-  modal("Импорт и экспорт","ОБЩИЕ ДАННЫЕ",'<div class="backup-dialog"><p class="backup-copy">Резервная копия шифруется отдельным паролем копии и подходит для переноса на другое устройство.</p><div class="backup-actions"><button type="button" class="btn" id="backup-export">Экспортировать данные</button><button type="button" class="btn secondary" id="backup-import">Заменить данные из копии</button><button type="button" class="btn secondary" id="backup-merge">Объединить с текущими</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><p class="hint">Файл может содержать адреса и телефоны. Храните его в безопасном месте.</p><p id="backup-error" class="backup-error" role="alert" hidden></p></div>');
+  modal(role==="console"?"Импорт и экспорт":"Экспорт","",'<div class="backup-dialog"><div class="backup-actions"><button type="button" class="btn" id="backup-export">Экспортировать данные</button><button type="button" class="btn secondary" id="backup-import">Заменить данные из копии</button><button type="button" class="btn secondary" id="backup-merge">Объединить с текущими</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><p class="hint">Файл может содержать адреса и телефоны. Храните его в безопасном месте.</p><p id="backup-error" class="backup-error" role="alert" hidden></p></div>');
   const input=$("#backup-file"),error=$("#backup-error"),pick=$("#backup-import"),mergePick=$("#backup-merge");
   $("#backup-export").onclick=()=>exportBackup();if(role!=="console"){pick.hidden=true;mergePick.hidden=true}
   pick.onclick=()=>{input.value="";input.dataset.mode="replace";error.hidden=true;input.click();};mergePick.onclick=()=>{input.value="";input.dataset.mode="merge";error.hidden=true;input.click();};
@@ -201,7 +198,7 @@ const value=await decodeCopy(parsed);
 }
 function backupCounts(data){return '<div class="summary backup-summary"><div><strong>'+data.objects.length+'</strong><span>Объекты</span></div><div><strong>'+data.tasks.filter(t=>t.status!=="done").length+'</strong><span>Активные</span></div><div><strong>'+data.tasks.filter(t=>t.status==="done").length+'</strong><span>Архив</span></div><div><strong>'+data.events.length+'</strong><span>События</span></div></div>';}
 function confirmBackup(value,filename){
-  modal("Восстановление данных","ПРОВЕРКА КОПИИ",'<div class="backup-dialog"><p class="backup-copy backup-filename">Файл: <strong>'+esc(filename)+'</strong></p>'+backupCounts(value.data)+'<div class="notice backup-warning">Импорт заменит текущие задачи, справочник, историю и настройки. Для сохранения текущих записей закройте окно и выберите «Объединить с текущими». Закройте другие вкладки приложения и при необходимости сначала сохраните текущую копию.</div><button type="button" class="btn secondary" id="backup-current">Сохранить текущую копию</button><p id="backup-error" class="backup-error" role="alert" hidden></p><div class="formactions"><button type="button" class="btn secondary" id="backup-cancel">Отмена</button><button type="button" class="btn" id="backup-confirm">Заменить данные</button></div></div>');
+  modal("Восстановление данных","",'<div class="backup-dialog"><p class="backup-copy backup-filename">Файл: <strong>'+esc(filename)+'</strong></p>'+backupCounts(value.data)+'<div class="notice backup-warning">Импорт заменит текущие задачи, справочник, историю и настройки. Для сохранения текущих записей закройте окно и выберите «Объединить с текущими». Закройте другие вкладки приложения и при необходимости сначала сохраните текущую копию.</div><button type="button" class="btn secondary" id="backup-current">Сохранить текущую копию</button><p id="backup-error" class="backup-error" role="alert" hidden></p><div class="formactions"><button type="button" class="btn secondary" id="backup-cancel">Отмена</button><button type="button" class="btn" id="backup-confirm">Заменить данные</button></div></div>');
   $("#backup-current").onclick=exportBackup;
   $("#backup-cancel").onclick=backupDialog;
   $("#backup-confirm").onclick=async()=>{
@@ -216,7 +213,7 @@ function confirmBackup(value,filename){
 function confirmMerge(value,filename){
   let result;try{result=mergeBackup(value)}catch(e){backupDialog();let error=$("#backup-error");error.textContent=e.message;error.hidden=false;return}
   const c=result.count;
-  modal("Объединить резервную копию?","ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР",'<div class="backup-dialog"><p class="backup-copy backup-filename">Файл: <strong>'+esc(filename)+'</strong></p>'+mergeCountsHtml(c)+'<div class="notice backup-warning">Текущие записи сохранятся. Новые задачи и события добавятся. Повторяющиеся записи с одинаковым содержимым будут пропущены. Совпавшие объекты объединятся по пультовому номеру и прежним номерам. При несовместимых изменениях импорт остановится. Проверьте копию перед объединением.</div><p id="merge-error" class="backup-error" role="alert" hidden></p><div class="formactions"><button type="button" class="btn secondary" id="merge-cancel">Отмена</button><button type="button" class="btn" id="merge-confirm">Объединить данные</button></div></div>');
+  modal("Объединить резервную копию?","",'<div class="backup-dialog"><p class="backup-copy backup-filename">Файл: <strong>'+esc(filename)+'</strong></p>'+mergeCountsHtml(c)+'<div class="notice backup-warning">Текущие записи сохранятся. Новые задачи и события добавятся. Повторяющиеся записи с одинаковым содержимым будут пропущены. Совпавшие объекты объединятся по пультовому номеру и прежним номерам. При несовместимых изменениях импорт остановится. Проверьте копию перед объединением.</div><p id="merge-error" class="backup-error" role="alert" hidden></p><div class="formactions"><button type="button" class="btn secondary" id="merge-cancel">Отмена</button><button type="button" class="btn" id="merge-confirm">Объединить данные</button></div></div>');
   $("#merge-cancel").onclick=backupDialog;
   $("#merge-confirm").onclick=async()=>{let b=$("#merge-confirm"),e=$("#merge-error");b.disabled=true;try{await applyMergedBackup(value);history.replaceState(null,"",location.pathname+location.search+"#backup-merged");location.reload();}catch(err){e.textContent=err.message;b.disabled=false}}
 }function deleteTaskButton(t,small=false){return '<button type="button" class="btn '+(small?'small ':'')+'danger" data-act="trash-task" data-id="'+esc(t.id)+'">В корзину</button>'}
@@ -224,7 +221,7 @@ function confirmMerge(value,filename){
 
 function resetDialog(){
   if(role!=="console")return;
-modal("Сброс на устройстве","ЛИЧНЫЕ НАСТРОЙКИ",'<p class="backup-copy">Сбросятся тема, масштаб, анимация и боковое меню. Сеанс завершится. Общая база и старое хранилище сохранятся.</p><p id="reset-error" hidden></p><div class="formactions"><button class="btn secondary" id="reset-backup">Сохранить резервную копию</button><button class="btn secondary" id="reset-cancel">Отмена</button><button class="btn danger" id="reset-confirm">Сбросить</button></div>');
+modal("Сброс на устройстве","",'<p class="backup-copy">Сбросятся тема, палитра, масштаб, анимация и боковое меню. Сеанс завершится. Общая база и старое хранилище сохранятся.</p><p id="reset-error" hidden></p><div class="formactions"><button class="btn secondary" id="reset-backup">Сохранить резервную копию</button><button class="btn secondary" id="reset-cancel">Отмена</button><button class="btn danger" id="reset-confirm">Сбросить</button></div>');
   $("#reset-backup").onclick=exportBackup;
   $("#reset-cancel").onclick=close;
   $("#reset-confirm").onclick=async()=>{
@@ -239,15 +236,12 @@ function allTrash(){return db.tasks.filter(t=>t.deletedAt).sort((a,b)=>Date.pars
  function purgeExpiredTrash(){if(role!=="console"||$("#modal").open||persistenceBusy||purgeFailed)return 0;let expired=new Set(db.tasks.filter(t=>t.deletedAt&&Date.now()-Date.parse(t.deletedAt)>=TRASH_TTL).map(t=>t.id));if(!expired.size)return 0;let before=db,sessionKey=secureKey;db={...db,tasks:db.tasks.filter(t=>!expired.has(t.id)),events:db.events.filter(e=>!expired.has(e.taskId))};save().catch(()=>{if(appUnlocked&&secureKey===sessionKey){db=before;purgeFailed=true;render();notify("Не удалось очистить корзину. Данные сохранены.")}});return expired.size}
  function restoreTrashTask(taskId){if(role!=="console")return;let sessionKey=secureKey,latest=load(),target=latest.tasks.find(x=>x.id===taskId&&x.deletedAt);if(!target)return;let deletedAt=target.deletedAt,events=latest.events.slice();target.deletedAt=null;db=latest;event(target.objectId,"Задача восстановлена из корзины",target.id);save().then(()=>{if(!appUnlocked||secureKey!==sessionKey)return;render();trashDialog();notify("Задача восстановлена.")}).catch(()=>{if(!appUnlocked||secureKey!==sessionKey)return;target.deletedAt=deletedAt;latest.events=events;db=latest;notify("Не удалось сохранить изменение. Проверьте соединение.")})}
  function permanentDeleteTrashTask(taskId){if(role!=="console")return;let sessionKey=secureKey,latest=load(),target=latest.tasks.find(x=>x.id===taskId&&x.deletedAt);if(!target)return;if(!confirm("Удалить задачу и всю её историю навсегда? Это действие нельзя отменить."))return;db={...latest,tasks:latest.tasks.filter(x=>x.id!==taskId),events:latest.events.filter(e=>e.taskId!==taskId)};save().then(()=>{if(!appUnlocked||secureKey!==sessionKey)return;render();trashDialog();notify("Задача удалена окончательно.")}).catch(()=>{if(!appUnlocked||secureKey!==sessionKey)return;db=latest;notify("Не удалось сохранить изменение. Проверьте соединение.")})}
-function trashDialog(){if(role!=="console")return;purgeExpiredTrash();let rows=allTrash(),body=rows.length?'<div class="trash-list">'+rows.map(t=>{let until=Date.parse(t.deletedAt)+TRASH_TTL,days=Math.max(0,Math.ceil((until-Date.now())/86400000));return '<article class="trash-item"><div><strong>'+esc(t.panelSnapshot)+' · '+esc(t.fault)+'</strong><p>'+esc(t.addressSnapshot)+'</p><small>Удалена '+esc(fmt(t.deletedAt))+' · окончательное удаление через '+days+' дн.</small></div><div class="trash-actions"><button class="btn small secondary" data-act="trash-restore" data-id="'+esc(t.id)+'">Восстановить</button><button class="btn small danger" data-act="trash-delete" data-id="'+esc(t.id)+'">Удалить навсегда</button></div></article>'}).join('')+'</div>':empty("Корзина пуста","Удалённые задачи будут храниться здесь 30 дней.");modal("Корзина","ХРАНЕНИЕ · 30 ДНЕЙ",'<div class="backup-dialog">'+body+'<div class="formactions"><button class="btn secondary" id="trash-close">Закрыть</button></div></div>');$("#trash-close").onclick=close}
-function storagePanel(){return '<section class="scale-panel backup-panel"><div class="scale-copy"><h3>Supabase</h3><p>Объекты · '+db.objects.length+' / Задачи · '+db.tasks.length+' / События · '+db.events.length+'</p></div></section>'}
+function trashDialog(){if(role!=="console")return;purgeExpiredTrash();let rows=allTrash(),body=rows.length?'<div class="trash-list">'+rows.map(t=>{let until=Date.parse(t.deletedAt)+TRASH_TTL,days=Math.max(0,Math.ceil((until-Date.now())/86400000));return '<article class="trash-item"><div><strong>'+esc(t.panelSnapshot)+' · '+esc(t.fault)+'</strong><p>'+esc(t.addressSnapshot)+'</p><small>Удалена '+esc(fmt(t.deletedAt))+' · окончательное удаление через '+days+' дн.</small></div><div class="trash-actions"><button class="btn small secondary" data-act="trash-restore" data-id="'+esc(t.id)+'">Восстановить</button><button class="btn small danger" data-act="trash-delete" data-id="'+esc(t.id)+'">Удалить навсегда</button></div></article>'}).join('')+'</div>':empty("Корзина пуста");modal("Корзина","ХРАНЕНИЕ · 30 ДНЕЙ",'<div class="backup-dialog">'+body+'<div class="formactions"><button class="btn secondary" id="trash-close">Закрыть</button></div></div>');$("#trash-close").onclick=close}
 
-function animationsEnabled(){return localStorage.getItem(ANIMATION_KEY)!=="off"}
 function featureEnabled(key){return key===URGENT_TASKS_KEY?shared.urgent:shared.deadlines}
 function urgentTasksEnabled(){return featureEnabled(URGENT_TASKS_KEY)}
 function deadlinesEnabled(){return featureEnabled(DEADLINES_KEY)}
 async function setFeatureEnabled(key,enabled){if(role!=="console")return;try{await save("edit",{...shared,[key===URGENT_TASKS_KEY?"urgent":"deadlines"]:enabled});if(!enabled&&key===URGENT_TASKS_KEY&&(taskFilter==="urgent"||taskFilter==="overdue"))taskFilter="all"}catch(e){notify(e.message)}render()}
-function setAnimationsEnabled(enabled){try{localStorage.setItem(ANIMATION_KEY,enabled?"on":"off")}catch{notify("Не удалось сохранить настройку анимации.");return}render()}
 function objectMatchKey(o){return new Set([o.panel,...(o.aliases||[]).map(a=>a.number)].filter(Boolean).map(x=>String(x).trim().toLocaleLowerCase("ru-RU")))}
 function stableMergeValue(value){if(Array.isArray(value))return value.map(stableMergeValue);if(value&&typeof value==="object"){let out={};for(const key of Object.keys(value).sort()){const item=value[key];if(item===undefined||item===null&&["deletedAt","dueAt","takenAt","completedAt","phoneSnapshot","result","comment","extension"].includes(key))continue;out[key]=stableMergeValue(item)}return out}return value}
 function mergeSignature(value){return JSON.stringify(stableMergeValue(value))}
@@ -267,8 +261,6 @@ function syncBusy() {
 function render() {
   if (role === "console" && page === "board") page = "tasks";
   if (role === "tech" && page === "tasks") page = "board";
-  const oldScroll = $("#registry-detail .inspector-scroll");
-  const detailScroll = oldScroll ? oldScroll.scrollTop : 0;
   purgeExpiredTrash();
   rebuildTaskCountsByObject();
   nav();
@@ -278,48 +270,38 @@ function render() {
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  const pageMeta = {
-    tasks: ["Диспетчерская", "Задачи"],
-    board: ["Смена", "Мои задачи"],
-    archive: ["Реестр", "Архив"],
-    directory: ["База объектов", "Справочник"],
-    object: ["Справочник", "Карточка объекта"],
-    settings: ["Рабочее пространство", "Настройки"]
-  }[page] || ["Смена", "Задачи"];
-  $("#top-eyebrow").textContent = "Смена · " + pageMeta[0];
-  $("#top-title").textContent = pageMeta[1];
+  const pageTitle = {
+    tasks: "Задачи",
+    board: "Задачи",
+    archive: "Архив",
+    directory: "Справочник",
+    object: "Карточка объекта",
+    settings: "Настройки"
+  }[page] || "Задачи";
   const roleLabel = role === "console" ? "Пульт" : "Техник";
   $("#avatar").innerHTML = icon(role === "console" ? "radio" : "wrench") + '<span class="user-role">' + roleLabel + "</span>";
   $("#avatar").setAttribute("aria-label", "Сменить роль. Сейчас: " + roleLabel);
   $("#avatar").title = (staffName ? staffName + " · " : "") + "Сменить роль";
-  $("#footer-role").textContent = roleLabel + (staffName ? " · " + staffName : "");
-  $("#search").placeholder = page === "archive" ? "Поиск в архиве" : page === "directory" || page === "object" ? "Поиск объектов" : page === "settings" ? "Поиск по настройкам" : "Поиск задач";
-  document.title = pageMeta[1] + " · Смена";
+  $("#search").closest(".search").hidden = page === "settings";
+  $("#search").placeholder = page === "archive" ? "Поиск в архиве" : page === "directory" || page === "object" ? "Поиск объектов" : "Поиск задач";
+  document.title = pageTitle + " · Смена";
   $("#view").innerHTML = page === "settings" ? settingsPage() : page === "archive" ? archivePage() : page === "directory" ? directoryPage() : page === "object" ? objectPage() : tasksPage();
-  if (selectedTaskId && $("#registry-detail")) {
-    const selected = db.tasks.find((task) => task.id === selectedTaskId);
-    const inList = Array.from(document.querySelectorAll("[data-registry-task]")).some((row) => row.dataset.registryTask === selectedTaskId);
-    if (selected && inList) {
-      taskDetails(selected, true);
-      const scroll = $("#registry-detail .inspector-scroll");
-      if (scroll) scroll.scrollTop = detailScroll;
-    } else {
-      selectedTaskId = null;
-    }
-  }
-  syncWorkComets();
   syncBusy();
 }
-function syncWorkComets() {
-  document.documentElement.dataset.workAnimation = animationsEnabled() ? "on" : "off";
-}
-function modal(title, kicker, html) {
+function modal(title, kicker, html, detail = null) {
   const dialog = $("#modal");
   if (dialog.open) dialog.close();
   $("#modal-title").textContent = title;
   $("#kicker").textContent = kicker;
   $("#body").innerHTML = html;
   dialog.dataset.size = /screenshot-import/.test(html) ? "wide" : "";
+  dialog.querySelector(".task-detail-actions")?.remove();
+  dialog.querySelector(".modal-head .badges")?.remove();
+  dialog.classList.toggle("task-dialog", !!detail);
+  if (detail) {
+    $("#close").insertAdjacentHTML("beforebegin", detail.badges);
+    dialog.insertAdjacentHTML("beforeend", detail.actions);
+  }
   dialog.showModal();
   $("#body").scrollTop = 0;
 }
@@ -353,7 +335,7 @@ function taskForm(){
   const deadlineFields=allowDeadlines?'<div class="field"><label>Срок выполнения</label>'+durations("none",true)+'</div><div class="field custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div>':"";
   const urgentDeadline=allowDeadlines?'<div class="check urgent-deadline" hidden><input id="urgent3" name="urgent3" type="checkbox"><label for="urgent3">Установить срок 3 часа</label></div>':"";
   const urgencyFields=allowUrgent?'<div class="field full"><div class="check"><input id="urgent" name="urgent" type="checkbox"><label for="urgent">Срочная задача</label></div>'+urgentDeadline+'</div>':"";
-  modal("Новая задача","СОЗДАНИЕ ЗАДАЧИ",'<form id="taskform"><div class="form">'+field("Пультовый номер или адрес","panel","","text",'required list="panel-list" autocomplete="off"')+'<datalist id="panel-list">'+db.objects.filter(o=>!o.deleted).map(o=>'<option value="'+esc(o.panel)+'" label="'+esc(o.address||'')+'">').join("")+"</datalist>"+'<div class="field full"><details id="task-object-details" open><summary>Данные объекта</summary><div class="form">'+field("Адрес","address","","text","required")+noteField("objectNote","task-object-note","Примечание для справочника","","task-object-note")+'<div id="taskcontacts">'+contactFields([])+'</div></div></details></div>'+faultFields()+deadlineFields+urgencyFields+'</div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Отмена</button><button class="btn">Создать задачу</button></div></form>');
+  modal("Новая задача","",'<form id="taskform"><div class="form">'+field("Пультовый номер или адрес","panel","","text",'required list="panel-list" autocomplete="off"')+'<datalist id="panel-list">'+db.objects.filter(o=>!o.deleted).map(o=>'<option value="'+esc(o.panel)+'" label="'+esc(o.address||'')+'">').join("")+"</datalist>"+'<div class="field full"><details id="task-object-details" open><summary>Данные объекта</summary><div class="form">'+field("Адрес","address","","text","required")+noteField("objectNote","task-object-note","Примечание для справочника","","task-object-note")+'<div id="taskcontacts">'+contactFields([])+'</div></div></details></div>'+faultFields()+deadlineFields+urgencyFields+'</div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Отмена</button><button class="btn">Создать задачу</button></div></form>');
   let f=$("#taskform");f.addEventListener("input",()=>{f.dataset.dirty="1"});f.addEventListener("change",()=>{f.dataset.dirty="1"});bindContactRows(f);bindFaultFields(f);let noteBox=f.querySelector(".task-object-note"),noteInput=f.elements.objectNote,autoObjectId=null;
   f.elements.panel.addEventListener("input",()=>{let o=findNumber(f.elements.panel.value.trim());if(o){f.elements.address.value=o.address||"";let c=normalizedContacts(o);$("#taskcontacts").innerHTML=contactFields(c);bindContactRows(f);noteBox.hidden=true;noteInput.disabled=true;noteInput.value="";autoObjectId=o.id;$("#task-object-details").open=false;$("#task-object-details summary").textContent="Объект: "+(o.address||o.panel)+" · изменить данные"}else{noteBox.hidden=false;noteInput.disabled=false;if(autoObjectId){let previous=db.objects.find(item=>item.id===autoObjectId);if(previous&&f.elements.address.value===(previous.address||""))f.elements.address.value="";$("#taskcontacts").innerHTML=contactFields([]);bindContactRows(f);autoObjectId=null;$("#task-object-details").open=true;$("#task-object-details summary").textContent="Данные нового объекта"}}});
   f.elements.panel.addEventListener("change",()=>{let value=directoryNormalize(f.elements.panel.value),found=db.objects.filter(o=>!o.deleted&&directoryNormalize(o.address)===value);if(found.length===1){f.elements.panel.value=found[0].panel;f.elements.panel.dispatchEvent(new Event("input",{bubbles:true}))}});
@@ -377,7 +359,7 @@ function taskForm(){
   })
 }function objectForm(o){
   const editing=!!o;
-  modal(editing?"Карточка объекта":"Новый объект",editing?"СПРАВОЧНИК":"ДОБАВЛЕНИЕ",'<form id="objform"><div class="form">'+field("Пультовый номер","panel",o&&o.panel||"","text","required")+'<div class="field full"><label for="obj-address">Адрес</label><input id="obj-address" name="address" required value="'+esc(o&&o.address||"")+'"></div>'+noteField("note","obj-note","Примечание",o&&o.note||"")+contactFields(o?normalizedContacts(o):[])+'</div><div class="formactions">'+(editing&&!o.deleted?'<button type="button" class="btn danger" data-act="delete-object" data-id="'+o.id+'">Удалить из справочника</button>':"")+'<button type="button" class="btn secondary" data-act="close">Отмена</button><button class="btn">Сохранить</button></div></form>');
+  modal(editing?"Карточка объекта":"Новый объект","",'<form id="objform"><div class="form">'+field("Пультовый номер","panel",o&&o.panel||"","text","required")+'<div class="field full"><label for="obj-address">Адрес</label><input id="obj-address" name="address" required value="'+esc(o&&o.address||"")+'"></div>'+noteField("note","obj-note","Примечание",o&&o.note||"")+contactFields(o?normalizedContacts(o):[])+'</div><div class="formactions">'+(editing&&!o.deleted?'<button type="button" class="btn danger" data-act="delete-object" data-id="'+o.id+'">Удалить из справочника</button>':"")+'<button type="button" class="btn secondary" data-act="close">Отмена</button><button class="btn">Сохранить</button></div></form>');
   const form=$("#objform");bindContactRows(form);
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(form.dataset.saving)return;
@@ -397,7 +379,7 @@ function taskForm(){
   });
 }function finishForm(t){
  let p=role==="console";
- modal(p?"Завершить с пульта":"Завершить задачу",p?"УКАЖИТЕ РЕЗУЛЬТАТ И ПРИЧИНУ":"РЕЗУЛЬТАТ РАБОТЫ",'<form id="finishform"><div class="form"><div class="field full"><label for="finish-result">Что было сделано *</label><select id="finish-result" name="result" required><option value="" selected disabled>Выберите результат</option>'+results.map(x=>"<option>"+esc(x)+"</option>").join("")+'</select></div><div class="field full" id="customres" hidden><label for="finish-custom">Свой вариант *</label><input id="finish-custom" name="custom"></div><div class="field full"><label for="finish-comment">Комментарий'+(p?' *':'')+'</label><textarea id="finish-comment" name="comment" '+(p?"required":"")+' placeholder="'+(p?"Что сделано и почему задача закрыта с пульта":"Дополнительные сведения")+'"></textarea></div></div><div class="formactions"><button class="btn">Завершить и в архив</button></div></form>');
+ modal(p?"Завершить с пульта":"Завершить задачу","",'<form id="finishform"><div class="form"><div class="field full"><label for="finish-result">Что было сделано *</label><select id="finish-result" name="result" required><option value="" selected disabled>Выберите результат</option>'+results.map(x=>"<option>"+esc(x)+"</option>").join("")+'</select></div><div class="field full" id="customres" hidden><label for="finish-custom">Свой вариант *</label><input id="finish-custom" name="custom"></div><div class="field full"><label for="finish-comment">Комментарий'+(p?' *':'')+'</label><textarea id="finish-comment" name="comment" '+(p?"required":"")+' placeholder="'+(p?"Что сделано и почему задача закрыта с пульта":"Дополнительные сведения")+'"></textarea></div></div><div class="formactions"><button class="btn">Завершить и в архив</button></div></form>');
  let f=$("#finishform"),button=f.querySelector('button[type="submit"],button:not([type])');
  f.elements.result.onchange=()=>{let custom=f.elements.result.value==="Свой вариант";$("#customres").hidden=!custom;f.elements.custom.required=custom};
  f.onsubmit=async e=>{
@@ -411,24 +393,11 @@ function taskForm(){
   $("#close").disabled=false;close();render();notify("Задача завершена и добавлена в архив.");
  }
 }
-function extensionForm(t){modal("Запросить продление","ЗАПРОС ТЕХНИКА",'<form id="extform"><div class="form"><div class="field full"><label>Нужное продление</label>'+durations("6",false)+'</div><div class="field full custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div><div class="field full"><label>Комментарий</label><textarea name="comment" placeholder="Коротко укажите причину"></textarea></div></div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Отмена</button><button class="btn">Отправить запрос</button></div></form>');let f=$("#extform");customDuration(f);f.onsubmit=async e=>{e.preventDefault();if(f.dataset.saving)return;let d=f.elements.duration.value,h=d==="custom"?Number(f.elements.custom.value):d==="none"?0:Number(d);if(d==="custom"&&(!h||h<1)){notify("Укажите срок.");return}f.dataset.saving="1";let before=load();t.extension={status:"pending",hours:h,comment:f.elements.comment.value.trim(),askedAt:now()};event(t.objectId,"Техник запросил продление "+(h?"на "+hrs(h):"без срока")+(t.extension.comment?": "+t.extension.comment:""),t.id);if(!await commitModalChange(f,before,"Запрос отправлен на пульт.")){if(!appUnlocked)return;t=db.tasks.find(x=>x.id===t.id);delete f.dataset.saving}}}
-function review(t){let x=t.extension;modal("Запрос продления",x.hours?"ТЕХНИК ПРОСИТ +"+hrs(x.hours):"ТЕХНИК ПРОСИТ СРОК БЕЗ ОГРАНИЧЕНИЯ",(x.comment?detail("Комментарий техника",x.comment):"")+'<form id="reviewform"><div class="form"><div class="field full"><label>Решение</label><select name="decision"><option value="requested">Подтвердить запрошенный срок</option><option value="custom">Задать свой срок</option><option value="none">Без срока</option><option value="decline">Отклонить запрос</option></select></div><div class="field full custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div><div class="field full"><span class="hint">Продление прибавится к текущему сроку. Для задачи без срока отсчёт начнётся после подтверждения.</span></div></div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Закрыть</button><button class="btn">Применить решение</button></div></form>');let f=$("#reviewform");f.elements.decision.onchange=()=>{let box=f.querySelector(".custom-duration");if(box)box.hidden=f.elements.decision.value!=="custom"};f.onsubmit=async e=>{e.preventDefault();if(f.dataset.saving)return;let d=f.elements.decision.value;if(d==="custom"&&(!Number(f.elements.custom.value)||Number(f.elements.custom.value)<1)){notify("Укажите срок.");return}f.dataset.saving="1";let before=load();if(d==="decline"){x.status="declined";x.decidedAt=now();event(t.objectId,"Пульт отклонил запрос продления",t.id)}else if(d==="none"||(d==="requested"&&!x.hours)){t.dueAt=null;x.status="approved";x.approvedHours=0;x.decidedAt=now();event(t.objectId,"Пульт снял срок выполнения",t.id)}else{let h=d==="custom"?Number(f.elements.custom.value):x.hours;if(!h||h<1){delete f.dataset.saving;notify("Укажите срок.");return}let base=t.dueAt?new Date(t.dueAt).getTime():Date.now();t.dueAt=new Date(base+h*36e5).toISOString();x.status="approved";x.approvedHours=h;x.decidedAt=now();event(t.objectId,"Пульт продлил срок на "+hrs(h),t.id)}if(!await commitModalChange(f,before,d==="decline"?"Запрос отклонён.":"Срок обновлён.")){if(!appUnlocked)return;t=db.tasks.find(item=>item.id===t.id);x=t.extension;delete f.dataset.saving}}}function taskDetails(task, inline = false) {
+function extensionForm(t){modal("Запросить продление","",'<form id="extform"><div class="form"><div class="field full"><label>Нужное продление</label>'+durations("6",false)+'</div><div class="field full custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div><div class="field full"><label>Комментарий</label><textarea name="comment" placeholder="Коротко укажите причину"></textarea></div></div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Отмена</button><button class="btn">Отправить запрос</button></div></form>');let f=$("#extform");customDuration(f);f.onsubmit=async e=>{e.preventDefault();if(f.dataset.saving)return;let d=f.elements.duration.value,h=d==="custom"?Number(f.elements.custom.value):d==="none"?0:Number(d);if(d==="custom"&&(!h||h<1)){notify("Укажите срок.");return}f.dataset.saving="1";let before=load();t.extension={status:"pending",hours:h,comment:f.elements.comment.value.trim(),askedAt:now()};event(t.objectId,"Техник запросил продление "+(h?"на "+hrs(h):"без срока")+(t.extension.comment?": "+t.extension.comment:""),t.id);if(!await commitModalChange(f,before,"Запрос отправлен на пульт.")){if(!appUnlocked)return;t=db.tasks.find(x=>x.id===t.id);delete f.dataset.saving}}}
+function review(t){let x=t.extension;modal("Запрос продления",x.hours?"ТЕХНИК ПРОСИТ +"+hrs(x.hours):"ТЕХНИК ПРОСИТ СРОК БЕЗ ОГРАНИЧЕНИЯ",(x.comment?detail("Комментарий техника",x.comment):"")+'<form id="reviewform"><div class="form"><div class="field full"><label>Решение</label><select name="decision"><option value="requested">Подтвердить запрошенный срок</option><option value="custom">Задать свой срок</option><option value="none">Без срока</option><option value="decline">Отклонить запрос</option></select></div><div class="field full custom-duration" hidden><label>Свой срок, часов</label><input name="custom" type="number" min="1" max="720"></div><div class="field full"><span class="hint">Продление прибавится к текущему сроку. Для задачи без срока отсчёт начнётся после подтверждения.</span></div></div><div class="formactions"><button type="button" class="btn secondary" data-act="close">Закрыть</button><button class="btn">Применить решение</button></div></form>');let f=$("#reviewform");f.elements.decision.onchange=()=>{let box=f.querySelector(".custom-duration");if(box)box.hidden=f.elements.decision.value!=="custom"};f.onsubmit=async e=>{e.preventDefault();if(f.dataset.saving)return;let d=f.elements.decision.value;if(d==="custom"&&(!Number(f.elements.custom.value)||Number(f.elements.custom.value)<1)){notify("Укажите срок.");return}f.dataset.saving="1";let before=load();if(d==="decline"){x.status="declined";x.decidedAt=now();event(t.objectId,"Пульт отклонил запрос продления",t.id)}else if(d==="none"||(d==="requested"&&!x.hours)){t.dueAt=null;x.status="approved";x.approvedHours=0;x.decidedAt=now();event(t.objectId,"Пульт снял срок выполнения",t.id)}else{let h=d==="custom"?Number(f.elements.custom.value):x.hours;if(!h||h<1){delete f.dataset.saving;notify("Укажите срок.");return}let base=t.dueAt?new Date(t.dueAt).getTime():Date.now();t.dueAt=new Date(base+h*36e5).toISOString();x.status="approved";x.approvedHours=h;x.decidedAt=now();event(t.objectId,"Пульт продлил срок на "+hrs(h),t.id)}if(!await commitModalChange(f,before,d==="decline"?"Запрос отклонён.":"Срок обновлён.")){if(!appUnlocked)return;t=db.tasks.find(item=>item.id===t.id);x=t.extension;delete f.dataset.saving}}}
+function taskDetails(task) {
   const detail = views.taskDetails(task);
-  if (inline) {
-    const host = $("#registry-detail");
-    if (!host) return;
-    host.innerHTML =
-      '<div class="inspector-head">' +
-        '<div><p class="modal-kicker">' + detail.kicker + '</p><h2>' + detail.title + '</h2></div>' +
-        '<span class="inspector-panel">' + detail.panel + '</span>' +
-      '</div>' +
-      '<div class="inspector-scroll">' + detail.content + '</div>' +
-      detail.actions;
-    return;
-  }
-  $("#modal .task-detail-actions")?.remove();
-  modal(detail.title, detail.kicker, detail.content);
-  $("#modal").insertAdjacentHTML("beforeend", detail.actions);
+  modal(detail.title, detail.kicker, detail.content, detail);
 }
 function screenshotPhoneKey(value){let digits=String(value||"").replace(/\D/g,"");if(digits.length===11&&digits[0]==="8")digits="7"+digits.slice(1);if(digits.length===10)digits="7"+digits;return digits}
 function screenshotPanelKey(value){return String(value||"").trim().toLocaleUpperCase("ru-RU").replace(/\s+/g,"")}
@@ -471,7 +440,7 @@ function loadOCR(){
 }
 function screenshotImportDialog(){
   if(role!=="console")return;
-  modal("Импорт из скриншота","РАСПОЗНАВАНИЕ ДАННЫХ ОБЪЕКТА",'<div class="backup-dialog screenshot-import"><p class="backup-copy">Выберите скриншот карточки объекта. Распознавание выполняется локально в браузере. Изображение не отправляется в интернет. После распознавания проверьте поля и подтвердите каждое изменение.</p><div class="field full"><label for="screenshot-image">Скриншот</label><input id="screenshot-image" type="file" accept="image/*"></div><div id="screenshot-image-preview" class="screenshot-image-preview" hidden><img alt="Предварительный просмотр выбранного скриншота"><p></p></div><p id="screenshot-ocr-status" class="screenshot-ocr-status" role="status" hidden></p><p id="screenshot-ocr-error" class="backup-error" role="alert" hidden></p><button id="screenshot-ocr-run" type="button" class="btn" disabled>Распознать данные</button><section id="screenshot-data-stage" class="screenshot-data-stage" hidden><div class="notice">Сверьте каждое поле со скриншотом. Распознанный текст можно поправить до сохранения.</div><div class="form"><div class="field"><label for="screenshot-panel">Пультовый номер</label><input id="screenshot-panel" autocomplete="off"></div><div class="field"><label for="screenshot-address">Адрес</label><input id="screenshot-address" autocomplete="street-address"></div>'+noteField("screenshotNote","screenshot-note","Примечание","","screenshot-note-field")+'<div class="field full"><div class="section contact-heading"><h2>Контакты со скриншота</h2><button id="screenshot-add-contact" type="button" class="btn small secondary">Добавить строку</button></div><div id="screenshot-contact-list" class="ocr-contact-list"></div></div></div><details class="fold screenshot-raw"><summary>Распознанный текст</summary><pre id="screenshot-raw-text"></pre></details><div class="formactions"><button id="screenshot-cancel" type="button" class="btn secondary">Отмена</button><button id="screenshot-review" type="button" class="btn">Проверить изменения</button></div></section><section id="screenshot-merge-stage" class="screenshot-merge-stage" hidden><div id="screenshot-merge-content"></div><p id="screenshot-merge-error" class="backup-error" role="alert" hidden></p><div class="formactions"><button id="screenshot-back" type="button" class="btn secondary">Вернуться к данным</button><button id="screenshot-confirm" type="button" class="btn">Добавить объект</button></div></section></div>');
+  modal("Импорт из скриншота","",'<div class="backup-dialog screenshot-import"><div class="field full"><label for="screenshot-image">Скриншот</label><input id="screenshot-image" type="file" accept="image/*"></div><div id="screenshot-image-preview" class="screenshot-image-preview" hidden><img alt="Предварительный просмотр выбранного скриншота"><p></p></div><p id="screenshot-ocr-status" class="screenshot-ocr-status" role="status" hidden></p><p id="screenshot-ocr-error" class="backup-error" role="alert" hidden></p><button id="screenshot-ocr-run" type="button" class="btn" disabled>Распознать данные</button><section id="screenshot-data-stage" class="screenshot-data-stage" hidden><div class="notice">Сверьте каждое поле со скриншотом. Распознанный текст можно поправить до сохранения.</div><div class="form"><div class="field"><label for="screenshot-panel">Пультовый номер</label><input id="screenshot-panel" autocomplete="off"></div><div class="field"><label for="screenshot-address">Адрес</label><input id="screenshot-address" autocomplete="street-address"></div>'+noteField("screenshotNote","screenshot-note","Примечание","","screenshot-note-field")+'<div class="field full"><div class="section contact-heading"><h2>Контакты со скриншота</h2><button id="screenshot-add-contact" type="button" class="btn small secondary">Добавить строку</button></div><div id="screenshot-contact-list" class="ocr-contact-list"></div></div></div><details class="fold screenshot-raw"><summary>Распознанный текст</summary><pre id="screenshot-raw-text"></pre></details><div class="formactions"><button id="screenshot-cancel" type="button" class="btn secondary">Отмена</button><button id="screenshot-review" type="button" class="btn">Проверить изменения</button></div></section><section id="screenshot-merge-stage" class="screenshot-merge-stage" hidden><div id="screenshot-merge-content"></div><p id="screenshot-merge-error" class="backup-error" role="alert" hidden></p><div class="formactions"><button id="screenshot-back" type="button" class="btn secondary">Вернуться к данным</button><button id="screenshot-confirm" type="button" class="btn">Добавить объект</button></div></section></div>');
   const fileInput=$("#screenshot-image"),preview=$("#screenshot-image-preview"),runButton=$("#screenshot-ocr-run"),status=$("#screenshot-ocr-status"),error=$("#screenshot-ocr-error"),dataStage=$("#screenshot-data-stage"),mergeStage=$("#screenshot-merge-stage"),contactList=$("#screenshot-contact-list"),rawText=$("#screenshot-raw-text"),closeButton=$("#close");
   let selectedFile=null,extracted=null,mergeTarget=null,mergeAlias=null,previewUrl="",running=false,nextContactIndex=0;
   function showError(message){error.textContent=message||"";error.hidden=!message}
@@ -535,11 +504,10 @@ function screenshotImportDialog(){
     if(!supported)showError("Выберите изображение JPG, PNG или WebP.");else if(selectedFile.size>30*1024*1024)showError("Размер изображения превышает 30 МБ.");
     previewUrl=URL.createObjectURL(selectedFile);preview.querySelector("img").src=previewUrl;preview.querySelector("p").textContent=selectedFile.name+" · "+Math.max(1,Math.round(selectedFile.size/1024))+" КБ";preview.hidden=false;
   });
-  if(location.protocol==="file:"){status.hidden=false;status.textContent="Прямой запуск файла поддерживается. OCR работает локально в этой вкладке и может на несколько секунд замедлить интерфейс."}
   runButton.addEventListener("click",async()=>{
-    if(!selectedFile||running)return;running=true;runButton.disabled=true;fileInput.disabled=true;closeButton.disabled=true;showError("");status.hidden=false;status.textContent="Подготавливаю локальное распознавание…";
+    if(!selectedFile||running)return;running=true;runButton.disabled=true;fileInput.disabled=true;closeButton.disabled=true;showError("");status.hidden=false;status.textContent="Читаю скриншот…";
     try{
-      await loadOCR();extracted=await SmenaScreenshotImport.recognize(selectedFile,message=>{const percent=Number.isFinite(message.progress)?" · "+Math.round(message.progress*100)+"%":"";status.textContent=(message.status==="recognizing text"?"Распознаю текст":message.status==="loading language traineddata"?"Загружаю русскую модель":message.status==="initializing tesseract"?"Запускаю распознавание":message.status==="loading tesseract core"?"Загружаю локальный модуль":message.status||"Распознаю текст")+percent});
+      await loadOCR();extracted=await SmenaScreenshotImport.recognize(selectedFile,message=>{const percent=Number.isFinite(message.progress)?" · "+Math.round(message.progress*100)+"%":"";status.textContent=(message.status==="recognizing text"?"Распознаю текст":"Читаю скриншот")+percent});
       $("#screenshot-panel").value=extracted.panel;$("#screenshot-address").value=extracted.address;$("#screenshot-note").value=extracted.note;contactList.innerHTML="";nextContactIndex=0;extracted.contacts.forEach(addContact);rawText.textContent=extracted.text||"Текст не распознан.";dataStage.hidden=false;runButton.textContent="Распознать повторно";status.textContent="Распознавание завершено. Проверьте поля, особенно пультовый номер и адрес.";
       if(extracted.confidence<55)showError("Распознавание получилось неуверенным. Внимательно проверьте все значения перед сохранением.");
     }catch(errorValue){const message=errorValue&&typeof errorValue.message==="string"?errorValue.message:String(errorValue||"");showError(message||"Не удалось распознать изображение.");status.textContent="Распознавание не завершено."}
@@ -564,11 +532,24 @@ async function deleteObject(o){
  let before={...o},sessionKey=secureKey;o.deleted=true;o.deletedAt=now();event(o.id,"Объект удалён из справочника");let deletionEvent=db.events[0];
  try{await save();if(!appUnlocked||secureKey!==sessionKey)return;close();render();notify("Запись удалена; история сохранена.")}catch{if(!appUnlocked||secureKey!==sessionKey)return;Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,before);db.events=db.events.filter(e=>e.id!==deletionEvent.id);notify("Не удалось сохранить удаление. Попробуйте ещё раз.")}
 }
-function action(a,n){if(a==="logout-app"||a==="lock-app")return logoutApp();if(a==="backup")return backupDialog();if(a==="open-trash")return trashDialog();if(a==="reset-all")return resetDialog();if(a==="new-task")return taskForm();if(a==="new-object")return objectForm();if(a==="import-screenshot")return screenshotImportDialog();if(a==="close")return close();if(a==="back"){if(history.state?.smenaNavigation&&history.state.page==="object"){history.back();return}page=fromPage||"directory";return render()}if(a==="edit-object")return objectForm(db.objects.find(o=>o.id===n));if(a==="delete-object"){let o=db.objects.find(x=>x.id===n);if(o&&role==="console")return deleteObject(o);return}let t=db.tasks.find(x=>x.id===n);if(!t)return;if(a==="trash-task")return deleteTaskDialog(t);if(a==="undo-take"){if(role!=="tech"||t.status!=="work")return;return saveTaskAction(t,()=>{t.status="new";t.takenAt=null;event(t.objectId,"Техник отменил взятие задачи в работу",t.id)},"Задача снова доступна как новая.")}if(a==="trash-restore")return restoreTrashTask(n);if(a==="trash-delete")return permanentDeleteTrashTask(n);if(a==="take"){if(role!=="tech"||t.status!=="new")return;return saveTaskAction(t,()=>{t.status="work";t.takenAt=now();event(t.objectId,"Техник взял задачу в работу",t.id)},"Задача взята в работу.")}if(a==="finish")finishForm(t);if(a==="extend")extensionForm(t);if(a==="review")review(t);if(a==="details")taskDetails(t);if(a==="object-history"){saveNavigation();picked=t.objectId;fromPage=page;page="object";close();render();pushNavigation()}}
+function action(a,n){if(a==="logout-app"||a==="lock-app")return logoutApp();if(a==="backup")return backupDialog();if(a==="open-trash")return trashDialog();if(a==="reset-all")return resetDialog();if(a==="new-task")return taskForm();if(a==="new-object")return objectForm();if(a==="import-screenshot")return screenshotImportDialog();if(a==="close")return close();if(a==="back"){if(history.state?.smenaNavigation&&history.state.page==="object"){history.back();return}page=fromPage||"directory";return render()}if(a==="edit-object")return objectForm(db.objects.find(o=>o.id===n));if(a==="delete-object"){let o=db.objects.find(x=>x.id===n);if(o&&role==="console")return deleteObject(o);return}let t=db.tasks.find(x=>x.id===n);if(!t)return;if(a==="trash-task")return deleteTaskDialog(t);if(a==="undo-take"){if(role!=="tech"||t.status!=="work")return;return saveTaskAction(t,()=>{t.status="new";t.takenAt=null;event(t.objectId,"Техник отменил взятие задачи в работу",t.id)},"Задача снова доступна.")}if(a==="trash-restore")return restoreTrashTask(n);if(a==="trash-delete")return permanentDeleteTrashTask(n);if(a==="take"){if(role!=="tech"||t.status!=="new")return;return saveTaskAction(t,()=>{t.status="work";t.takenAt=now();event(t.objectId,"Техник взял задачу в работу",t.id)},"Задача взята в работу.")}if(a==="finish")finishForm(t);if(a==="extend")extensionForm(t);if(a==="review")review(t);if(a==="details")taskDetails(t);if(a==="object-history"){saveNavigation();picked=t.objectId;fromPage=page;page="object";close();render();pushNavigation()}}
 document.addEventListener("click",async e=>{let b=e.target.closest("[data-copy]");if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);notify("Скопировано.")}catch{notify("Не удалось скопировать. Выделите текст вручную.")}});
-document.addEventListener("change",e=>{if(e.target.matches("[data-animation-toggle]")){setAnimationsEnabled(e.target.checked);return}if(e.target.matches("[data-feature-toggle]"))setFeatureEnabled(e.target.dataset.featureToggle,e.target.checked)});document.addEventListener("click",e=>{let scale=e.target.closest("[data-scale]");if(scale){changeScale(scale.dataset.scale);return}let rr=e.target.closest("[data-registry-task]");if(rr){selectedTaskId=rr.dataset.registryTask;let t=db.tasks.find(x=>x.id===selectedTaskId);if(matchMedia("(max-width: 1080px)").matches){if(t)taskDetails(t)}else render();return}let rp=e.target.closest("[data-registry-page]");if(rp){registryPage+=rp.dataset.registryPage==="next"?1:-1;selectedTaskId=null;render();return}let tf=e.target.closest("[data-task-filter]");if(tf){registryPage=0;selectedTaskId=null;taskFilter=tf.dataset.taskFilter;render();return}let af=e.target.closest("[data-archive-filter]");if(af){registryPage=0;selectedTaskId=null;archiveFilter=af.dataset.archiveFilter;archiveFrom="";archiveTo="";render();return}let r=e.target.closest(".role[data-role]");if(r){changeRole(r.dataset.role);return}let n=e.target.closest(".nav[data-page]");if(n){if(page===n.dataset.page)return;saveNavigation();registryPage=0;selectedTaskId=null;q="";$("#search").value="";page=n.dataset.page;picked=null;render();pushNavigation();return}let a=e.target.closest("[data-act]");if(a){action(a.dataset.act,a.dataset.id);return}let o=e.target.closest("[data-object]");if(o){saveNavigation();picked=o.dataset.object;fromPage=page;page="object";render();pushNavigation()}});
-$("#view").addEventListener("change",e=>{if(e.target.matches("[data-archive-sort]")){archiveSort=e.target.value;registryPage=0;selectedTaskId=null;render();return}let input=e.target.closest("[data-archive-date]");if(!input)return;selectedTaskId=null;registryPage=0;if(input.dataset.archiveDate==="from")archiveFrom=input.value;else archiveTo=input.value;archiveFilter="custom";render()});
-$("#search").oninput=e=>{q=e.target.value.trim();registryPage=0;selectedTaskId=null;render()};
+document.addEventListener("change",e=>{if(e.target.matches("[data-feature-toggle]"))setFeatureEnabled(e.target.dataset.featureToggle,e.target.checked)});document.addEventListener("click",e=>{let scale=e.target.closest("[data-scale]");if(scale){changeScale(scale.dataset.scale);return}let rp=e.target.closest("[data-registry-page]");if(rp){registryPage+=rp.dataset.registryPage==="next"?1:-1;render();return}let tf=e.target.closest("[data-task-filter]");if(tf){registryPage=0;taskFilter=tf.dataset.taskFilter;render();return}let r=e.target.closest(".role[data-role]");if(r){changeRole(r.dataset.role);return}let n=e.target.closest(".nav[data-page]");if(n){if(page===n.dataset.page)return;saveNavigation();registryPage=0;q="";$("#search").value="";page=n.dataset.page;picked=null;render();pushNavigation();return}let a=e.target.closest("[data-act]");if(a){action(a.dataset.act,a.dataset.id);return}let o=e.target.closest("[data-object]");if(o){saveNavigation();picked=o.dataset.object;fromPage=page;page="object";render();pushNavigation()}});
+$("#view").addEventListener("change", e => {
+  const input = e.target;
+  if (input.matches("[data-archive-filter]")) {
+    archiveFilter = input.value;
+    archiveFrom = archiveTo = "";
+  } else if (input.matches("[data-archive-sort]")) {
+    archiveSort = input.value;
+  } else if (input.matches("[data-archive-date]")) {
+    if (input.dataset.archiveDate === "from") archiveFrom = input.value;
+    else archiveTo = input.value;
+  } else return;
+  registryPage = 0;
+  render();
+});
+$("#search").oninput=e=>{q=e.target.value.trim();registryPage=0;render()};
 $("#avatar").onclick=()=>changeRole(role==="console"?"tech":"console");
 $("#back-view").onclick=()=>{if(appNavIndex>0)history.back()};
 $("#forward-view").onclick=()=>{if(appNavIndex>=0&&appNavIndex<appNavTrail.length-1)history.forward()};
@@ -685,7 +666,7 @@ async function save(kind="edit",settings){
 }
 async function changeRole(next){
  if(!appUnlocked||persistenceBusy||next===role)return;
- persistenceBusy++;syncBusy();try{const view=await cloud.changeRole(next);adopt(view);page=role==="console"?"tasks":"board";resetNavigationHistory();render()}catch(e){notify(sayError(e))}finally{persistenceBusy--;syncBusy()}
+ persistenceBusy++;syncBusy();try{const view=await cloud.changeRole(next);adopt(view);page=role==="console"?"tasks":"board";registryPage=0;taskFilter="all";q="";$("#search").value="";resetNavigationHistory();render()}catch(e){notify(sayError(e))}finally{persistenceBusy--;syncBusy()}
 }
 async function logoutApp(){
  if(persistenceBusy){notify("Дождитесь сохранения.");return}
@@ -790,9 +771,10 @@ async function restoreBackup(value){
  validateBackup(value)
  if((db.objects.length||db.tasks.length||db.events.length)&&!confirm("Заменить общую базу для всех сотрудников? Убедитесь, что сохранена резервная копия."))throw Error("Отменено.")
  await importChecked(value.data,"replace",importedSettings(value))
- for(const k of [UI_SCALE_KEY,"smena.theme.v1","smena.sidebar.v1",ANIMATION_KEY]){
+ for(const k of [UI_SCALE_KEY,"smena.theme.v1",PALETTE_KEY,"smena.sidebar.v1"]){
    if(value.settings[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,value.settings[k])
  }
+ localStorage.removeItem(LEGACY_ANIMATION_KEY)
 }
 function mergeCountsHtml(c){
  return '<p class="backup-copy">Добавится объектов — '+c.objects+', задач — '+c.tasks+', событий — '+c.events+'. Совпадений — '+c.duplicates+'. Расхождений в объектах — '+c.conflicts+'.</p>'
@@ -803,7 +785,7 @@ async function applyMergedBackup(value){
  await importChecked(result.data,"merge",first?importedSettings(value):undefined)
 }
 function resetLocalData(){
- for(const k of [UI_SCALE_KEY,"smena.theme.v1","smena.sidebar.v1",ANIMATION_KEY])localStorage.removeItem(k)
+ for(const k of [UI_SCALE_KEY,"smena.theme.v1",PALETTE_KEY,"smena.sidebar.v1",LEGACY_ANIMATION_KEY])localStorage.removeItem(k)
  return cloud.logout()
 }
 

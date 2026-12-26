@@ -1,16 +1,18 @@
 <!doctype html>
-<html lang="ru" data-theme="light" data-locked="on" data-gate="off">
+<html lang="ru" data-palette="blue" data-theme="light" data-locked="on" data-gate="off">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f3f5f4">
+  <meta name="theme-color" content="#f5f7fa">
   <meta name="description" content="Смена — диспетчерская служба: задачи, объекты и история обслуживания.">
-  <title>Смена — диспетчерская служба</title>
+  <title>Смена</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <script>
     (() => {
       try {
+        const palette = localStorage.getItem("smena.palette.v1");
+        if (palette === "indigo" || palette === "graphite") document.documentElement.dataset.palette = palette;
         const stored = localStorage.getItem("smena.theme.v1");
         const system = matchMedia("(prefers-color-scheme: dark)").matches;
         const theme = stored === "light" || stored === "dark" ? stored : system ? "dark" : "light";
@@ -26,7 +28,7 @@
   </script>
   <link rel="preload" href="assets/fonts/golos-400.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/golos-600.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="app.css?v=84">
+  <link rel="stylesheet" href="app.css?v=108">
 </head>
 <body>
   <a class="skip-link" href="#view">Перейти к содержимому</a>
@@ -75,41 +77,18 @@
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
   </svg>
 
-  <section class="password-gate" id="password-gate" aria-labelledby="password-title">
-    <div class="auth-aside">
-      <div class="brand brand--inverse" aria-label="Смена">
-        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
-        <span class="brand-word">смена</span>
-      </div>
-      <div class="auth-promo">
-        <p class="eyebrow">Диспетчерская служба</p>
+  <div class="auth-screen">
+    <header class="auth-aside">
+      <div>
         <h1 id="password-title">Смена</h1>
-        <p class="auth-lead">Единое рабочее пространство для заявок, объектов и истории обслуживания.</p>
-        <ul class="auth-points">
-          <li><span>01</span>Оперативный список задач и сроков</li>
-          <li><span>02</span>Справочник объектов с контактами</li>
-          <li><span>03</span>Архив работ и резервные копии</li>
-        </ul>
+        <time id="login-clock" aria-live="off"><span id="login-date"></span><span id="login-time"></span></time>
       </div>
-      <div class="auth-aside-foot">
-        <span class="live-dot" aria-hidden="true"></span>
-        <span>Общая база команды · защищённый сеанс</span>
-      </div>
-    </div>
-    <div class="auth-main">
+    </header>
+    <section class="auth-main password-gate" id="password-gate" aria-labelledby="password-title">
       <div class="auth-panel">
-        <div class="brand brand--mobile" aria-label="Смена">
-          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
-          <span class="brand-word">смена</span>
-        </div>
-        <div class="auth-heading">
-          <p class="eyebrow">Вход</p>
-          <h2>Продолжить работу</h2>
-          <p class="auth-description">Введите общий пароль, затем выберите роль. <span id="local-export"></span></p>
-        </div>
         <form class="auth-form" id="project-form" hidden>
-          <div class="field full"><label for="project-url">Project URL</label><input id="project-url" required placeholder="https://….supabase.co" autocomplete="off"></div>
-          <div class="field full"><label for="project-key">Publishable key</label><input id="project-key" autocomplete="off" required placeholder="sb_publishable_…"></div>
+          <div class="field full"><label for="project-url">Адрес проекта</label><input id="project-url" required placeholder="https://….supabase.co" autocomplete="off"></div>
+          <div class="field full"><label for="project-key">Публичный ключ</label><input id="project-key" autocomplete="off" required placeholder="sb_publishable_…"></div>
           <p class="form-message form-message--error" id="project-error" role="alert"></p>
           <button class="btn">Подключить проект</button>
         </form>
@@ -121,67 +100,32 @@
           <p class="form-message form-message--error" id="password-error" role="alert"></p>
           <button class="btn auth-submit" type="submit">Войти в смену</button>
         </form>
-        <div class="auth-help">
-          <p>Доступ выдаёт старший смены. Если пароль утерян, обратитесь к администратору.</p>
-          <button type="button" class="btn small text" id="change-project" hidden>Подключить другой проект</button>
-        </div>
+        <div id="local-export"></div>
+        <button type="button" class="btn small text" id="change-project" hidden>Подключить другой проект</button>
       </div>
-      <p class="auth-legal">Данные хранятся в общей базе Supabase. Сеанс действует в текущей вкладке.</p>
-    </div>
-  </section>
-
-  <section class="role-gate" id="role-gate" aria-labelledby="gate-title" aria-hidden="true">
-    <div class="auth-aside role-aside">
-      <div class="brand brand--inverse" aria-label="Смена">
-        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
-        <span class="brand-word">смена</span>
-      </div>
-      <div class="role-aside-copy">
-        <p class="eyebrow">Рабочая смена</p>
-        <p class="gate-date" id="gate-longdate">Сегодня</p>
-        <p class="role-aside-note">Выберите режим работы. Права определяет администратор, интерфейс показывает только доступные действия.</p>
-      </div>
-      <div class="auth-aside-foot"><span class="live-dot" aria-hidden="true"></span><span>Смена открыта · <span id="gate-date">—</span></span></div>
-    </div>
-    <div class="auth-main">
+    </section>
+    <section class="auth-main role-gate" id="role-gate" aria-labelledby="gate-title" aria-hidden="true">
       <div class="role-panel">
-        <div class="brand brand--mobile" aria-label="Смена">
-          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
-          <span class="brand-word">смена</span>
-        </div>
-        <div class="auth-heading">
-          <p class="eyebrow">Выбор роли</p>
-          <h2 id="gate-title">Как вы работаете?</h2>
-          <p class="auth-description">Пульт принимает заявки и управляет базой. Техник выполняет работы на объектах.</p>
-        </div>
+        <header class="auth-heading">
+          <h2 id="gate-title">Выберите роль</h2>
+        </header>
         <div class="gate-options">
           <button type="button" class="gate-role" data-gate-role="console">
-            <span class="gate-role-top">
-              <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg></span>
-              <span class="gate-kind">Диспетчерская</span>
-              <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
-            </span>
+            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg></span>
             <span class="gate-role-name">Пульт</span>
-            <span class="gate-role-copy">Заявки, справочник, сроки, продления и архив.</span>
-            <span class="gate-permissions">Создание задач · объекты · контроль сроков</span>
             <kbd class="gate-key">1</kbd>
+            <svg class="icon gate-arrow" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
           </button>
           <button type="button" class="gate-role" data-gate-role="tech">
-            <span class="gate-role-top">
-              <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg></span>
-              <span class="gate-kind">Выездная работа</span>
-              <span class="gate-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></span>
-            </span>
+            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg></span>
             <span class="gate-role-name">Техник</span>
-            <span class="gate-role-copy">Доступные задачи, взятие в работу, завершение и продление.</span>
-            <span class="gate-permissions">Доска задач · контакты · отчёты</span>
             <kbd class="gate-key">2</kbd>
+            <svg class="icon gate-arrow" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
           </button>
         </div>
-        <p class="gate-hint">Роль можно сменить в верхней панели, если администратор разрешил оба режима.</p>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <div class="shell" inert>
     <aside class="side" id="sidebar" aria-label="Основная навигация">
@@ -190,21 +134,17 @@
           <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"></use></svg></span>
           <span class="brand-word">смена</span>
         </div>
-        <span class="side-caption">Диспетчерская</span>
       </div>
       <div class="side-role">
-        <span class="side-label">Режим работы</span>
         <div class="roles" role="group" aria-label="Роль">
           <button type="button" class="role" data-role="console" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg><span>Пульт</span></button>
           <button type="button" class="role" data-role="tech" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg><span>Техник</span></button>
         </div>
       </div>
       <div class="side-nav">
-        <span class="side-label">Рабочее пространство</span>
         <nav id="nav" aria-label="Разделы"></nav>
       </div>
       <div class="side-foot">
-        <div class="side-status"><span class="live-dot" aria-hidden="true"></span><span>Данные команды</span></div>
         <button type="button" class="side-collapse" data-side-toggle aria-label="Свернуть меню" title="Свернуть меню">
           <svg class="icon" aria-hidden="true"><use href="#i-panel-left"></use></svg>
           <span>Свернуть</span>
@@ -214,10 +154,6 @@
 
     <div class="workspace">
       <header class="app-bar">
-        <div class="top-context">
-          <span id="top-eyebrow">Смена</span>
-          <strong id="top-title">Задачи</strong>
-        </div>
         <div class="app-bar-actions">
           <div class="history-controls" aria-label="История переходов">
             <button type="button" class="icon-btn" id="back-view" aria-label="Назад" title="Назад"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
@@ -236,10 +172,6 @@
       <main class="main" id="main-content">
         <section id="view" class="view" aria-live="polite"></section>
       </main>
-      <footer class="app-footer">
-        <span>Смена · диспетчерская служба</span>
-        <span id="footer-role">—</span>
-      </footer>
     </div>
   </div>
 
@@ -264,12 +196,12 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="supabase.js?v=84" defer></script>
-  <script src="project.js?v=84" defer></script>
-  <script src="cloud.js?v=84" defer></script>
-  <script src="security.js?v=84" defer></script>
-  <script src="views.js?v=84" defer></script>
-  <script src="app.js?v=84" defer></script>
-  <script src="ui.js?v=84" defer></script>
+  <script src="supabase.js?v=91" defer></script>
+  <script src="project.js?v=91" defer></script>
+  <script src="cloud.js?v=91" defer></script>
+  <script src="security.js?v=91" defer></script>
+  <script src="views.js?v=108" defer></script>
+  <script src="app.js?v=108" defer></script>
+  <script src="ui.js?v=101" defer></script>
 </body>
 </html>
