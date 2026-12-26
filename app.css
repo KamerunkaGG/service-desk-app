@@ -2042,6 +2042,11 @@ html[data-locked="off"] .role-gate[aria-hidden="false"] {
 .tech-actions .btn .icon {
   flex-shrink: 0;
 }
+.task-detail-actions:has(> [data-act="object-history"]:first-child + [data-act="trash-task"]:last-child) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
 .task-detail-actions:has([data-act="finish"]):has([data-act="trash-task"]) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
