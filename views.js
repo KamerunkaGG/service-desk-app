@@ -156,12 +156,14 @@
         .join("");
     }
 
+    const filterIcons = { all: "inbox", work: "wrench", urgent: "alert", overdue: "clock", extension: "clock" };
     function metrics(items) {
       return `<div class="metrics" data-count="${items.length}">${items
         .map(
           (item) => `<${item.action ? "button" : "div"} class="metric${item.active ? " is-active" : ""}${item.kind ? " metric--" + item.kind : ""}"
             ${item.action ? `type="button" data-task-filter="${item.action}" aria-pressed="${item.active ? "true" : "false"}"` : ""}>
             <span class="metric-label">${item.label}</span>
+            <span class="filter-symbol" aria-hidden="true">${icon(filterIcons[item.action])}</span>
             <strong class="metric-value">${item.value}</strong>
           </${item.action ? "button" : "div"}>`
         )
@@ -213,10 +215,10 @@
         ${panelWithDue(taskPanel(task), due, task.urgent, !done && task.status === "work")}
         <span class="task-main">
           <span class="task-title">${esc(taskAddress(task))}</span>
-          <span class="task-fault">${esc(task.fault || "Неисправность не указана")}</span>
-          ${done && result ? `<span class="task-result">${esc(result)}</span>` : ""}
+          <span class="task-fault">${icon("wrench")}${esc(task.fault || "Неисправность не указана")}</span>
+          ${done && result ? `<span class="task-result">${icon("check")}${esc(result)}</span>` : ""}
           ${done && comment ? `<span class="task-comment">${esc(comment)}</span>` : ""}
-          ${contact ? `<span class="task-contact">${esc(contactText(contact))}</span>` : ""}
+          ${contact ? `<span class="task-contact">${icon("phone")}${esc(contactText(contact))}</span>` : ""}
           ${badges}
         </span>
         <span class="task-chevron" aria-hidden="true">${icon("chevron-right")}</span>
@@ -338,16 +340,16 @@
     function directoryRow(object) {
       const note = String(object.note || "").trim();
       const contact = primaryContact(normalizedContacts(object));
-      const aliases = Array.isArray(object.aliases) ? object.aliases.length : 0;
+      const taskCount = app.helpers.taskCountForObject(object.id);
       return `<button type="button" class="directory-row" data-object="${esc(object.id)}">
-        <span class="directory-panel">${esc(object.panel || "—")}${aliases ? `<i class="alias-mark" title="Есть прежние номера">${aliases}</i>` : ""}</span>
+        <span class="directory-panel">${esc(object.panel || "—")}</span>
         <span class="directory-location">
           <strong class="directory-address">${esc(object.address || object.name || "Адрес не указан")}</strong>
           ${note ? `<span class="directory-note" title="${esc(note)}">${esc(note)}</span>` : ""}
           ${object.deleted ? '<span class="directory-deleted">Удалён из справочника</span>' : ""}
         </span>
         <span class="directory-contact">${esc(contact?.phone || "—")}${contact?.name ? `<small>${esc(contact.name)}</small>` : ""}</span>
-        <span class="directory-count" title="Задач по объекту">${app.helpers.taskCountForObject(object.id)}</span>
+        <span class="directory-count" title="Задач по объекту">${icon("list")}<span class="sr-only">Задач по объекту: </span>${taskCount}</span>
         <span class="directory-chevron" aria-hidden="true">${icon("chevron-right")}</span>
       </button>`;
     }
@@ -389,7 +391,7 @@
         </div>
         ${rows.length
           ? `<div class="directory-registry">
-              <div class="directory-head" aria-hidden="true"><span>Пультовый №</span><span>Адрес</span><span>Телефон</span><span>Задач</span><span></span></div>
+              <div class="directory-head" aria-hidden="true"><span>Пультовый №</span><span>Адрес</span><span>Телефон</span><span>Задач</span></div>
               ${rows.map(directoryRow).join("")}
             </div>`
           : empty(app.q ? "Ничего не найдено" : "Справочник пуст", app.q ? "Попробуйте номер, адрес, контакт или прежний номер." : "")}
@@ -529,20 +531,12 @@
 
     function settingsPage() {
       const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-      const palette = document.documentElement.dataset.palette || "blue";
-      const paletteOptions = [["blue", "Синий"], ["indigo", "Индиго"], ["graphite", "Графит"]];
       const appearance = [
         settingRow(
           "Тема",
           `<div class="segmented" role="group" aria-label="Цветовая тема">
             <button type="button" class="segmented-option${theme === "light" ? " is-active" : ""}" data-theme-choice="light" aria-pressed="${theme === "light"}">${icon("sun")}Светлая</button>
             <button type="button" class="segmented-option${theme === "dark" ? " is-active" : ""}" data-theme-choice="dark" aria-pressed="${theme === "dark"}">${icon("moon")}Тёмная</button>
-          </div>`
-        ),
-        settingRow(
-          "Цветовая палитра",
-          `<div class="segmented palette-options" role="group" aria-label="Цветовая палитра">
-            ${paletteOptions.map(([id, name]) => `<button type="button" class="segmented-option${palette === id ? " is-active" : ""}" data-palette-choice="${id}" aria-pressed="${palette === id}"><span aria-hidden="true"></span>${name}</button>`).join("")}
           </div>`
         ),
         settingRow(
@@ -607,14 +601,15 @@
       } else if (app.role === "tech" && task.status === "work") {
         actions.push(`<button type="button" class="btn" data-act="finish" data-id="${esc(task.id)}">${icon("check")}Завершить</button>`);
         actions.push(`<button type="button" class="btn secondary" data-act="extend" data-id="${esc(task.id)}">Запросить продление</button>`);
-        actions.push(`<button type="button" class="btn text" data-act="undo-take" data-id="${esc(task.id)}">Отменить взятие</button>`);
+        actions.push(`<button type="button" class="btn secondary" data-act="undo-take" data-id="${esc(task.id)}">Отменить взятие</button>`);
       } else if (app.role === "console" && task.status !== "done") {
         if (pending) actions.push(`<button type="button" class="btn" data-act="review" data-id="${esc(task.id)}">${icon("clock")}Рассмотреть продление</button>`);
         actions.push(`<button type="button" class="btn${pending ? " secondary" : ""}" data-act="finish" data-id="${esc(task.id)}">Завершить с пульта</button>`);
       }
       if (object) actions.push(`<button type="button" class="btn secondary" data-act="object-history" data-id="${esc(task.id)}">История объекта</button>`);
       if (app.role === "console") actions.push(`<button type="button" class="btn danger-outline" data-act="trash-task" data-id="${esc(task.id)}">В корзину</button>`);
-      return `<div class="task-detail-actions">${actions.join("")}</div>`;
+      const grid = app.role === "tech" && task.status === "work" && actions.length === 4;
+      return `<div class="task-detail-actions${grid ? " tech-actions" : ""}">${actions.join("")}</div>`;
     }
 
     function taskDetails(task) {

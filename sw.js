@@ -1,17 +1,17 @@
-const CACHE = "smena-shell-v108";
+const CACHE = "smena-shell-v109";
 const FILES = [
   "./",
   "./index.html",
-  "./app.css?v=108",
+  "./app.css?v=109",
   "./assets/ocr/tesseract.min.js?v=62",
   "./assets/ocr/importer.js?v=62",
   "./supabase.js?v=91",
   "./project.js?v=91",
   "./cloud.js?v=91",
   "./security.js?v=91",
-  "./views.js?v=108",
-  "./app.js?v=108",
-  "./ui.js?v=101",
+  "./views.js?v=109",
+  "./app.js?v=109",
+  "./ui.js?v=109",
   "./manifest.json",
   "./icon.svg",
   "./assets/fonts/golos-400.ttf",
@@ -74,5 +74,3 @@ self.addEventListener("fetch", (event) => {
     )
   );
 });
-
-

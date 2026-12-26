@@ -44,18 +44,6 @@
   });
 
   document.addEventListener("click", (event) => {
-    const palette = event.target.closest("[data-palette-choice]")?.dataset.paletteChoice;
-    if (palette && ["blue", "indigo", "graphite"].includes(palette)) {
-      root.dataset.palette = palette;
-      try { localStorage.setItem("smena.palette.v1", palette); } catch {}
-      document.querySelectorAll("[data-palette-choice]").forEach((button) => {
-        const active = button.dataset.paletteChoice === palette;
-        button.classList.toggle("is-active", active);
-        button.setAttribute("aria-pressed", String(active));
-      });
-      syncTheme();
-      return;
-    }
     const choice = event.target.closest("[data-theme-choice]");
     if (choice) {
       setTheme(choice.dataset.themeChoice);
