@@ -4310,15 +4310,19 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
   outline-offset: 2px;
 }
 
-/* Действия техника на доске. Сдвигается только кнопка внутри карточки. */
+/* Общая поверхность остаётся неподвижной, содержимое и действия движутся вместе. */
 .task-swipe {
   --tray: min(80%, 270px);
   --pull: 0px;
+  --slide: 220ms cubic-bezier(.2,0,0,1);
+  --inset: 6px;
+  --gap: var(--space-1);
   position: relative;
   min-width: 0;
   overflow: hidden;
   overflow: clip;
-  border-radius: 17px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   box-shadow: var(--shadow-card);
   touch-action: pan-y pinch-zoom;
   user-select: none;
@@ -4326,31 +4330,37 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
   -webkit-touch-callout: none;
   container-type: inline-size;
 }
+.task-swipe::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1px solid var(--line);
+  transition: border-color var(--transition);
+}
+.task-swipe:hover::after { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); }
+html[data-theme="light"] .task-swipe::after { border-color: var(--card-edge); }
+html[data-theme="light"] .task-swipe:hover::after { border-color: var(--hover-edge); }
 .task-swipe.is-open { --pull: var(--tray); }
 .task-swipe > .task-row {
   height: 100%;
+  border-color: transparent !important;
   box-shadow: none;
   touch-action: pan-y pinch-zoom;
   transform: translateX(var(--pull));
-  transition: transform var(--transition), border-color var(--transition), background var(--transition);
+  transition: transform var(--slide);
 }
 .task-swipe > .task-row:focus-visible { outline-offset: -3px; }
 .swipe-actions {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--tray);
-  transform: translateX(calc(var(--pull) - 100%));
-  transition: transform var(--transition);
-  display: flex;
-  background: var(--accent);
-}
-.task-swipe.is-pulling .swipe-actions {
+  inset: 0 auto 0 min(0px, calc(var(--pull) - var(--tray)));
   width: max(var(--tray), var(--pull));
-  transform: translateX(min(0px, calc(var(--pull) - 100%)));
-}
-.task-swipe.is-open .swipe-actions { transform: translateX(0); }
-.task-swipe.is-open.is-pulling .swipe-actions {
-  transform: translateX(min(0px, calc(var(--pull) - 100%)));
+  padding: var(--inset);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+  transition: left var(--slide), width var(--slide);
 }
 .task-swipe.is-pulling > .task-row,
 .task-swipe.is-pulling .swipe-actions { transition: none; }
@@ -4368,27 +4378,31 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
 }
 .swipe-actions button {
   flex-direction: column;
-  width: calc(100% / 3);
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  gap: 6px;
   cursor: pointer;
+  transition: filter var(--transition), transform var(--transition);
 }
-.swipe-actions button:focus-visible { outline-offset: -3px; }
-.swipe-actions button:active { filter: brightness(.9); }
+.swipe-actions .icon { width: 19px; height: 19px; }
+.swipe-actions button:active { transform: scale(.96); filter: brightness(.94); }
 .swipe-actions [data-swipe="extend"] {
   color: var(--warning);
   background: var(--warning-soft);
 }
 .swipe-actions button:last-child {
   position: absolute;
-  inset: 0 0 0 auto;
+  inset: var(--inset) var(--inset) var(--inset) auto;
+  width: calc((100% - 2 * var(--inset) - 2 * var(--gap)) / 3);
   color: var(--accent-contrast);
   background: var(--accent);
-  transition: width var(--transition);
+  transition: width var(--slide), transform var(--transition), filter var(--transition);
 }
 .swipe-actions [data-swipe="finish"]:last-child {
   color: var(--success);
   background: var(--success-soft);
 }
-.task-swipe.is-full .swipe-actions button:last-child { width: 100%; }
+.task-swipe.is-full .swipe-actions button:last-child { width: calc(100% - 2 * var(--inset)); }
 .swipe-undo {
   position: absolute;
   inset: 0;
@@ -4402,12 +4416,12 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
   transition: opacity var(--transition);
 }
 .task-swipe.is-holding .swipe-undo { opacity: 1; }
-@container (max-width: 285px) {
+@container (max-width: 310px) {
   .swipe-actions button { font-size: 11px; }
 }
-@container (max-width: 238px) {
+@container (max-width: 264px) {
   .swipe-actions span { position: absolute; clip-path: inset(50%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .task-swipe > .task-row, .swipe-actions, .swipe-actions button:last-child, .swipe-undo { transition: none; }
+  .task-swipe > .task-row, .swipe-actions, .swipe-actions button, .swipe-actions button:last-child, .swipe-undo { transition: none; }
 }
