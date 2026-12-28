@@ -210,7 +210,7 @@
       const badges = statusBadges(task, done, false, false);
       const result = String(task.result || "").trim();
       const comment = String(task.comment || "").trim();
-      return `<button type="button" class="task-row${task.urgent && !done ? " is-urgent" : ""}${late(task) && !done ? " is-overdue" : ""}"
+      const row = `<button type="button" class="task-row${task.urgent && !done ? " is-urgent" : ""}${late(task) && !done ? " is-overdue" : ""}"
         data-act="details" data-id="${esc(task.id)}" aria-haspopup="dialog">
         ${panelWithDue(taskPanel(task), due, task.urgent, !done && task.status === "work")}
         <span class="task-main">
@@ -223,6 +223,11 @@
         </span>
         <span class="task-chevron" aria-hidden="true">${icon("chevron-right")}</span>
       </button>`;
+      if (app.role !== "tech" || done || !["new", "work"].includes(task.status)) return row;
+      return `<div class="task-swipe" data-status="${task.status}">
+        <span class="swipe-hint" aria-hidden="true"></span>
+        ${row}
+      </div>`;
     }
 
     function pagination(page, total, size, attribute) {

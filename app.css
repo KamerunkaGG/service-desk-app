@@ -4309,3 +4309,67 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
+
+/* Действия техника на доске. Сдвигается только кнопка внутри карточки. */
+.task-swipe {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+  border-radius: 17px;
+  box-shadow: var(--shadow-card);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.task-swipe > .task-row {
+  height: 100%;
+  box-shadow: none;
+  touch-action: pan-y pinch-zoom;
+  transition: transform var(--transition), border-color var(--transition), background var(--transition);
+}
+.task-swipe > .task-row:focus-visible { outline-offset: -3px; }
+.task-swipe[data-gesture] > .task-row {
+  transform: translateX(calc(-1 * var(--pull)));
+  transition: none;
+}
+.swipe-hint {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--pull, 0px);
+  display: none;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  padding: 6px;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.task-swipe[data-gesture] .swipe-hint { display: grid; }
+.task-swipe[data-gesture="extend"] .swipe-hint {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.task-swipe:is([data-gesture="take"], [data-gesture="finish"]) .swipe-hint {
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+.task-swipe[data-gesture="undo-take"] .swipe-hint {
+  width: 100%;
+  z-index: 1;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid currentColor;
+  border-radius: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-swipe > .task-row { transition: none; }
+}

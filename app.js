@@ -259,6 +259,7 @@ function syncBusy() {
   document.documentElement.dataset.busy = persistenceBusy > 0 ? "true" : "false";
 }
 function render() {
+  cancelTaskGesture();
   if (role === "console" && page === "board") page = "tasks";
   if (role === "tech" && page === "tasks") page = "board";
   purgeExpiredTrash();
@@ -523,6 +524,143 @@ function screenshotImportDialog(){
   $("#screenshot-cancel").addEventListener("click",close);
 }
 const actionSaves=new Set();
+// The task dialog and technician gestures share the same action handlers.
+const cancelTaskGesture = bindTaskGestures($("#view"));
+
+function bindTaskGestures(view) {
+  const hints = {
+    "object-history": ["book", "История"],
+    extend: ["clock", "Запросить продление"],
+    take: ["check", "Взять в работу"],
+    finish: ["check", "Завершить"],
+    "undo-take": ["arrow-left", "Отменить взятие"]
+  };
+  let gesture = null;
+  let suppressClick = null;
+
+  function available(g) {
+    return appUnlocked && role === "tech" && page === "board" && !persistenceBusy &&
+      !$("#modal").open && view.contains(g.row) && !actionSaves.has(g.task.id) &&
+      !g.task.deletedAt && g.task.status === g.status && db.tasks.includes(g.task);
+  }
+
+  function reset() {
+    if (!gesture) return;
+    const { row, slot, timer, pointerId } = gesture;
+    gesture = null;
+    clearTimeout(timer);
+    if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
+    slot.removeAttribute("data-gesture");
+    slot.style.removeProperty("--pull");
+  }
+
+  function show(g, name, width) {
+    if (g.choice !== name) {
+      const [symbol, label] = hints[name];
+      g.slot.querySelector(".swipe-hint").innerHTML = icon(symbol) + "<span>" + label + "</span>";
+      g.slot.dataset.gesture = name;
+      g.choice = name;
+    }
+    g.slot.style.setProperty("--pull", width + "px");
+  }
+
+  function start(e) {
+    if (gesture) {
+      suppressClick = gesture.row;
+      reset();
+      return;
+    }
+    if (!e.isPrimary || e.button !== 0) return;
+    suppressClick = null;
+    const row = e.target.closest(".task-swipe > .task-row");
+    if (!row || !view.contains(row)) return;
+    const slot = row.parentElement;
+    const task = db.tasks.find(t => t.id === row.dataset.id);
+    if (!task || !["new", "work"].includes(slot.dataset.status)) return;
+    const g = { slot, row, task, status: slot.dataset.status, pointerId: e.pointerId,
+      x: e.clientX, y: e.clientY, choice: null, dragging: false };
+    if (!available(g)) return;
+    gesture = g;
+    row.setPointerCapture(e.pointerId);
+    if (g.status === "work") {
+      g.timer = setTimeout(() => {
+        if (gesture !== g || !available(g)) return reset();
+        suppressClick = row;
+        show(g, "undo-take", 0);
+      }, 650);
+    }
+  }
+
+  function move(e) {
+    const g = gesture;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const pull = g.x - e.clientX;
+    const drift = Math.abs(e.clientY - g.y);
+    if (!g.dragging) {
+      if (Math.max(Math.abs(pull), drift) < 10) return;
+      clearTimeout(g.timer);
+      suppressClick = g.row;
+      if (pull <= 0 || pull < 1.3 * drift || g.choice === "undo-take") return reset();
+      g.dragging = true;
+      g.limit = Math.min(180, g.row.getBoundingClientRect().width * 0.54);
+    }
+    if (drift > Math.max(35, pull) || pull < 0) return reset();
+
+    // Measure in screen pixels and draw in the app's scaled CSS pixels.
+    const progress = Math.min(1, pull / g.limit);
+    if (pull < 28) {
+      g.choice = null;
+      g.slot.removeAttribute("data-gesture");
+      g.slot.style.removeProperty("--pull");
+      return;
+    }
+    const primary = g.status === "work" ? "finish" : "take";
+    const name = progress >= 1 ? primary : progress >= 0.48 ? "extend" : "object-history";
+    const width = Math.min(g.row.clientWidth, (60 + progress * g.limit * 0.75) / uiScale);
+    show(g, name, width);
+  }
+
+  function end(e) {
+    if (gesture?.pointerId !== e.pointerId) return;
+    move(e);
+    const g = gesture;
+    reset();
+    if (!g?.choice || !available(g)) return;
+    if (g.choice === "object-history" && !obj(g.task)) return notify("Объект не найден.");
+    action(g.choice, g.task.id);
+  }
+
+  document.addEventListener("pointerdown", start, true);
+  document.addEventListener("pointermove", move, { capture: true, passive: true });
+  document.addEventListener("pointerup", end, true);
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    document.addEventListener(type, e => {
+      if (gesture?.pointerId === e.pointerId) reset();
+    }, true);
+  }
+  window.addEventListener("blur", reset);
+  window.addEventListener("smena:locked", reset);
+  document.addEventListener("keydown", e => {
+    if (gesture && e.key === "Escape") {
+      suppressClick = gesture.row;
+      reset();
+    }
+  });
+  document.addEventListener("visibilitychange", reset);
+  document.addEventListener("contextmenu", e => {
+    if (gesture?.row.contains(e.target)) e.preventDefault();
+  });
+  // A browser can synthesize a click after pointerup. Keep keyboard activation.
+  document.addEventListener("click", e => {
+    if (suppressClick?.contains(e.target) && (e.detail || e.pointerType)) {
+      suppressClick = null;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  return reset;
+}
+
 async function saveTaskAction(t,change,message){
  if(actionSaves.has(t.id))return;actionSaves.add(t.id);let sessionKey=secureKey,dialog=$("#modal"),body=$("#body").firstElementChild,before={...t},oldEvents=new Set(db.events.map(e=>e.id));
  change();let addedEvents=new Set(db.events.filter(e=>!oldEvents.has(e.id)).map(e=>e.id));try{await save();if(!appUnlocked||secureKey!==sessionKey)return;if(dialog.open&&$("#body").firstElementChild===body)close();render();notify(message)}catch{if(!appUnlocked||secureKey!==sessionKey)return;Object.keys(t).forEach(k=>delete t[k]);Object.assign(t,before);db.events=db.events.filter(e=>!addedEvents.has(e.id));render();notify("Не удалось сохранить изменение. Попробуйте ещё раз.")}finally{actionSaves.delete(t.id)}
