@@ -530,7 +530,7 @@ const cancelTaskGesture = bindTaskGestures($("#view"));
 function bindTaskGestures(view) {
   const hints = {
     "object-history": ["book", "История"],
-    extend: ["clock", "Запросить продление"],
+    extend: ["clock", "Продление"],
     take: ["check", "Взять в работу"],
     finish: ["check", "Завершить"],
     "undo-take": ["arrow-left", "Отменить взятие"]
@@ -552,16 +552,20 @@ function bindTaskGestures(view) {
     if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
     slot.removeAttribute("data-gesture");
     slot.style.removeProperty("--pull");
+    slot.classList.remove("is-pulling");
   }
 
-  function show(g, name, width) {
+  function show(g, name) {
     if (g.choice !== name) {
-      const [symbol, label] = hints[name];
-      g.slot.querySelector(".swipe-hint").innerHTML = icon(symbol) + "<span>" + label + "</span>";
-      g.slot.dataset.gesture = name;
+      if (name) {
+        const [symbol, label] = hints[name];
+        g.slot.querySelector(".swipe-hint").innerHTML = icon(symbol) + "<span>" + label + "</span>";
+        g.slot.dataset.gesture = name;
+      } else {
+        g.slot.removeAttribute("data-gesture");
+      }
       g.choice = name;
     }
-    g.slot.style.setProperty("--pull", width + "px");
   }
 
   function start(e) {
@@ -580,13 +584,17 @@ function bindTaskGestures(view) {
     const g = { slot, row, task, status: slot.dataset.status, pointerId: e.pointerId,
       x: e.clientX, y: e.clientY, choice: null, dragging: false };
     if (!available(g)) return;
+    // Read the geometry once, before the first style change.
+    const width = row.getBoundingClientRect().width;
+    g.limit = Math.min(156, width * 0.5);
+    g.scale = width / row.offsetWidth || uiScale;
     gesture = g;
     row.setPointerCapture(e.pointerId);
     if (g.status === "work") {
       g.timer = setTimeout(() => {
         if (gesture !== g || !available(g)) return reset();
         suppressClick = row;
-        show(g, "undo-take", 0);
+        show(g, "undo-take");
       }, 650);
     }
   }
@@ -602,32 +610,33 @@ function bindTaskGestures(view) {
       suppressClick = g.row;
       if (pull <= 0 || pull < 1.3 * drift || g.choice === "undo-take") return reset();
       g.dragging = true;
-      g.limit = Math.min(180, g.row.getBoundingClientRect().width * 0.54);
+      g.slot.classList.add("is-pulling");
     }
-    if (drift > Math.max(35, pull) || pull < 0) return reset();
+    if (pull < 0 || drift > Math.max(40, pull)) return reset();
 
-    // Measure in screen pixels and draw in the app's scaled CSS pixels.
-    const progress = Math.min(1, pull / g.limit);
-    if (pull < 28) {
-      g.choice = null;
-      g.slot.removeAttribute("data-gesture");
-      g.slot.style.removeProperty("--pull");
-      return;
-    }
+    // Follow the finger. A small return margin keeps a choice steady near a boundary.
+    const distance = Math.min(pull, g.limit);
+    g.slot.style.setProperty("--pull", distance / g.scale + "px");
     const primary = g.status === "work" ? "finish" : "take";
-    const name = progress >= 1 ? primary : progress >= 0.48 ? "extend" : "object-history";
-    const width = Math.min(g.row.clientWidth, (60 + progress * g.limit * 0.75) / uiScale);
-    show(g, name, width);
+    const full = g.limit - (g.choice === primary ? 10 : 0);
+    const middle = g.limit / 2 - (g.choice === "extend" || g.choice === primary ? 9 : 0);
+    if (pull < 28) show(g, null);
+    else if (pull >= full) show(g, primary);
+    else if (pull >= middle) show(g, "extend");
+    else show(g, "object-history");
   }
 
   function end(e) {
-    if (gesture?.pointerId !== e.pointerId) return;
-    move(e);
     const g = gesture;
+    if (!g || g.pointerId !== e.pointerId) return;
+    // Release can cancel a selection, but must never promote it to a new action.
+    const shown = g.choice;
+    move(e);
+    const selected = gesture && shown && g.choice === shown;
     reset();
-    if (!g?.choice || !available(g)) return;
-    if (g.choice === "object-history" && !obj(g.task)) return notify("Объект не найден.");
-    action(g.choice, g.task.id);
+    if (!selected || !available(g)) return;
+    if (shown === "object-history" && !obj(g.task)) return notify("Объект не найден.");
+    action(shown, g.task.id);
   }
 
   document.addEventListener("pointerdown", start, true);

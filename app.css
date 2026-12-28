@@ -4330,14 +4330,17 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
   transition: transform var(--transition), border-color var(--transition), background var(--transition);
 }
 .task-swipe > .task-row:focus-visible { outline-offset: -3px; }
-.task-swipe[data-gesture] > .task-row {
+.task-swipe.is-pulling > .task-row {
   transform: translateX(calc(-1 * var(--pull)));
   transition: none;
 }
 .swipe-hint {
   position: absolute;
   inset: 0 0 0 auto;
-  width: var(--pull, 0px);
+  width: max(6em, var(--pull, 0px));
+  max-width: 100%;
+  z-index: 1;
+  border-radius: inherit;
   display: none;
   justify-items: center;
   align-content: center;
@@ -4364,7 +4367,6 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
 }
 .task-swipe[data-gesture="undo-take"] .swipe-hint {
   width: 100%;
-  z-index: 1;
   color: var(--danger);
   background: var(--danger-soft);
   border: 1px solid currentColor;
