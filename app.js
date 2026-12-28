@@ -528,15 +528,7 @@ const actionSaves=new Set();
 const cancelTaskGesture = bindTaskGestures($("#view"));
 
 function bindTaskGestures(view) {
-  const hints = {
-    "object-history": ["book", "История"],
-    extend: ["clock", "Продление"],
-    take: ["check", "Взять в работу"],
-    finish: ["check", "Завершить"],
-    "undo-take": ["arrow-left", "Отменить взятие"]
-  };
-  let gesture = null;
-  let suppressClick = null;
+  let gesture = null, opened = null, suppressClick = null;
 
   function available(g) {
     return appUnlocked && role === "tech" && page === "board" && !persistenceBusy &&
@@ -544,57 +536,56 @@ function bindTaskGestures(view) {
       !g.task.deletedAt && g.task.status === g.status && db.tasks.includes(g.task);
   }
 
-  function reset() {
-    if (!gesture) return;
-    const { row, slot, timer, pointerId } = gesture;
+  function settle(g, open) {
+    clearTimeout(g.timer);
+    g.slot.classList.remove("is-pulling", "is-full", "is-holding");
+    g.slot.style.removeProperty("--pull");
+    g.slot.classList.toggle("is-open", open);
+    g.menu.inert = !open;
+    opened = open ? g : null;
     gesture = null;
-    clearTimeout(timer);
-    if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
-    slot.removeAttribute("data-gesture");
-    slot.style.removeProperty("--pull");
-    slot.classList.remove("is-pulling");
+    if (g.slot.hasPointerCapture(g.pointerId)) g.slot.releasePointerCapture(g.pointerId);
   }
 
-  function show(g, name) {
-    if (g.choice !== name) {
-      if (name) {
-        const [symbol, label] = hints[name];
-        g.slot.querySelector(".swipe-hint").innerHTML = icon(symbol) + "<span>" + label + "</span>";
-        g.slot.dataset.gesture = name;
-      } else {
-        g.slot.removeAttribute("data-gesture");
-      }
-      g.choice = name;
-    }
+  function reset() {
+    if (gesture || opened) settle(gesture || opened, false);
+  }
+
+  function run(g, name) {
+    if (!available(g)) return;
+    if (name === "object-history" && !obj(g.task)) return notify("Объект не найден.");
+    action(name, g.task.id);
   }
 
   function start(e) {
     if (gesture) {
-      suppressClick = gesture.row;
+      suppressClick = gesture.slot;
       reset();
       return;
     }
     if (!e.isPrimary || e.button !== 0) return;
     suppressClick = null;
-    const row = e.target.closest(".task-swipe > .task-row");
-    if (!row || !view.contains(row)) return;
-    const slot = row.parentElement;
+    const slot = e.target.closest(".task-swipe");
+    if (opened && opened.slot !== slot) reset();
+    if (!slot || !view.contains(slot)) return;
+    const row = slot.querySelector(".task-row");
+    const menu = slot.querySelector(".swipe-actions");
     const task = db.tasks.find(t => t.id === row.dataset.id);
-    if (!task || !["new", "work"].includes(slot.dataset.status)) return;
-    const g = { slot, row, task, status: slot.dataset.status, pointerId: e.pointerId,
-      x: e.clientX, y: e.clientY, choice: null, dragging: false };
+    if (!task) return;
+    const g = { slot, row, menu, task, status: slot.dataset.status, pointerId: e.pointerId,
+      x: e.clientX, y: e.clientY, wasOpen: !!opened, dragging: false };
     if (!available(g)) return;
-    // Read the geometry once, before the first style change.
-    const width = row.getBoundingClientRect().width;
-    g.limit = Math.min(156, width * 0.5);
-    g.scale = width / row.offsetWidth || uiScale;
+    g.width = slot.getBoundingClientRect().width;
+    g.scale = g.width / slot.offsetWidth || uiScale;
+    g.tray = menu.offsetWidth * g.scale;
+    g.fullAt = Math.max(g.width * .72, g.tray + (g.width - g.tray) * .44);
     gesture = g;
-    row.setPointerCapture(e.pointerId);
-    if (g.status === "work") {
+    if (!opened && g.status === "work") {
       g.timer = setTimeout(() => {
         if (gesture !== g || !available(g)) return reset();
-        suppressClick = row;
-        show(g, "undo-take");
+        suppressClick = slot;
+        g.holding = true;
+        slot.classList.add("is-holding");
       }, 650);
     }
   }
@@ -602,41 +593,43 @@ function bindTaskGestures(view) {
   function move(e) {
     const g = gesture;
     if (!g || g.pointerId !== e.pointerId) return;
-    const pull = g.x - e.clientX;
-    const drift = Math.abs(e.clientY - g.y);
+    const dx = e.clientX - g.x;
+    const dy = Math.abs(e.clientY - g.y);
     if (!g.dragging) {
-      if (Math.max(Math.abs(pull), drift) < 10) return;
+      if (Math.max(Math.abs(dx), dy) < 9) return;
       clearTimeout(g.timer);
-      suppressClick = g.row;
-      if (pull <= 0 || pull < 1.3 * drift || g.choice === "undo-take") return reset();
+      suppressClick = g.slot;
+      if (g.holding || Math.abs(dx) < 1.25 * dy || (!g.wasOpen && dx < 0)) return reset();
       g.dragging = true;
+      g.slot.setPointerCapture(e.pointerId);
       g.slot.classList.add("is-pulling");
     }
-    if (pull < 0 || drift > Math.max(40, pull)) return reset();
-
-    // Follow the finger. A small return margin keeps a choice steady near a boundary.
-    const distance = Math.min(pull, g.limit);
-    g.slot.style.setProperty("--pull", distance / g.scale + "px");
-    const primary = g.status === "work" ? "finish" : "take";
-    const full = g.limit - (g.choice === primary ? 10 : 0);
-    const middle = g.limit / 2 - (g.choice === "extend" || g.choice === primary ? 9 : 0);
-    if (pull < 28) show(g, null);
-    else if (pull >= full) show(g, primary);
-    else if (pull >= middle) show(g, "extend");
-    else show(g, "object-history");
+    g.pull = Math.max(0, Math.min(g.width, dx + (g.wasOpen ? g.tray : 0)));
+    g.slot.style.setProperty("--pull", g.pull / g.scale + "px");
+    // Only a continuous swipe from a closed card can trigger the primary action.
+    g.full = !g.wasOpen && g.pull >= g.fullAt - (g.full ? 12 : 0);
+    g.slot.classList.toggle("is-full", g.full);
   }
 
   function end(e) {
     const g = gesture;
     if (!g || g.pointerId !== e.pointerId) return;
-    // Release can cancel a selection, but must never promote it to a new action.
-    const shown = g.choice;
-    move(e);
-    const selected = gesture && shown && g.choice === shown;
-    reset();
-    if (!selected || !available(g)) return;
-    if (shown === "object-history" && !obj(g.task)) return notify("Объект не найден.");
-    action(shown, g.task.id);
+    const armed = g.full;
+    if (g.dragging) move(e);
+    clearTimeout(g.timer);
+    gesture = null;
+    if (!available(g)) return settle(g, false);
+    if (g.holding) {
+      settle(g, false);
+      return run(g, "undo-take");
+    }
+    if (!g.dragging) return;
+    if (armed && g.full) {
+      settle(g, false);
+      return run(g, g.status === "work" ? "finish" : "take");
+    }
+    const threshold = Math.min(48, g.tray * .24);
+    settle(g, g.pull >= (g.wasOpen ? g.tray - threshold : threshold));
   }
 
   document.addEventListener("pointerdown", start, true);
@@ -644,32 +637,39 @@ function bindTaskGestures(view) {
   document.addEventListener("pointerup", end, true);
   for (const type of ["pointercancel", "lostpointercapture"]) {
     document.addEventListener(type, e => {
-      if (gesture?.pointerId === e.pointerId) reset();
+      if (gesture?.pointerId === e.pointerId && (type === "pointercancel" || e.target === gesture.slot)) reset();
     }, true);
   }
   window.addEventListener("blur", reset);
   window.addEventListener("smena:locked", reset);
   document.addEventListener("keydown", e => {
-    if (gesture && e.key === "Escape") {
-      suppressClick = gesture.row;
-      reset();
-    }
+    if (e.key !== "Escape") return;
+    if (gesture) suppressClick = gesture.slot;
+    if (opened) opened.row.focus({preventScroll:true});
+    reset();
   });
   document.addEventListener("visibilitychange", reset);
   document.addEventListener("contextmenu", e => {
-    if (gesture?.row.contains(e.target)) e.preventDefault();
+    if (gesture?.slot.contains(e.target)) e.preventDefault();
   });
-  // A browser can synthesize a click after pointerup. Keep keyboard activation.
   document.addEventListener("click", e => {
     if (suppressClick?.contains(e.target) && (e.detail || e.pointerType)) {
       suppressClick = null;
-      e.preventDefault();
-      e.stopImmediatePropagation();
+    } else if (opened && opened.slot.contains(e.target)) {
+      const g = opened;
+      const button = e.target.closest("[data-swipe]");
+      reset();
+      g.row.focus({preventScroll:true});
+      if (button) run(g, button.dataset.swipe);
+    } else {
+      if (opened) reset();
+      return;
     }
+    e.preventDefault();
+    e.stopImmediatePropagation();
   }, true);
   return reset;
 }
-
 async function saveTaskAction(t,change,message){
  if(actionSaves.has(t.id))return;actionSaves.add(t.id);let sessionKey=secureKey,dialog=$("#modal"),body=$("#body").firstElementChild,before={...t},oldEvents=new Set(db.events.map(e=>e.id));
  change();let addedEvents=new Set(db.events.filter(e=>!oldEvents.has(e.id)).map(e=>e.id));try{await save();if(!appUnlocked||secureKey!==sessionKey)return;if(dialog.open&&$("#body").firstElementChild===body)close();render();notify(message)}catch{if(!appUnlocked||secureKey!==sessionKey)return;Object.keys(t).forEach(k=>delete t[k]);Object.assign(t,before);db.events=db.events.filter(e=>!addedEvents.has(e.id));render();notify("Не удалось сохранить изменение. Попробуйте ещё раз.")}finally{actionSaves.delete(t.id)}

@@ -4312,6 +4312,8 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
 
 /* Действия техника на доске. Сдвигается только кнопка внутри карточки. */
 .task-swipe {
+  --tray: min(80%, 270px);
+  --pull: 0px;
   position: relative;
   min-width: 0;
   overflow: hidden;
@@ -4322,56 +4324,90 @@ html[data-theme="light"] :is(button, a, summary):focus-visible {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  container-type: inline-size;
 }
+.task-swipe.is-open { --pull: var(--tray); }
 .task-swipe > .task-row {
   height: 100%;
   box-shadow: none;
   touch-action: pan-y pinch-zoom;
+  transform: translateX(var(--pull));
   transition: transform var(--transition), border-color var(--transition), background var(--transition);
 }
 .task-swipe > .task-row:focus-visible { outline-offset: -3px; }
-.task-swipe.is-pulling > .task-row {
-  transform: translateX(calc(-1 * var(--pull)));
-  transition: none;
-}
-.swipe-hint {
+.swipe-actions {
   position: absolute;
-  inset: 0 0 0 auto;
-  width: max(6em, var(--pull, 0px));
-  max-width: 100%;
-  z-index: 1;
-  border-radius: inherit;
-  display: none;
-  justify-items: center;
-  align-content: center;
-  gap: var(--space-1);
-  padding: 6px;
-  font-size: var(--text-sm);
-  line-height: 1.25;
-  font-weight: 600;
-  text-align: center;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  color: var(--accent-ink);
-  background: var(--accent-soft);
+  inset: 0 auto 0 0;
+  width: var(--tray);
+  transform: translateX(calc(var(--pull) - 100%));
+  transition: transform var(--transition);
+  display: flex;
+  background: var(--accent);
 }
-.task-swipe[data-gesture] .swipe-hint { display: grid; }
-.task-swipe[data-gesture="extend"] .swipe-hint {
+.task-swipe.is-pulling .swipe-actions {
+  width: max(var(--tray), var(--pull));
+  transform: translateX(min(0px, calc(var(--pull) - 100%)));
+}
+.task-swipe.is-open .swipe-actions { transform: translateX(0); }
+.task-swipe.is-open.is-pulling .swipe-actions {
+  transform: translateX(min(0px, calc(var(--pull) - 100%)));
+}
+.task-swipe.is-pulling > .task-row,
+.task-swipe.is-pulling .swipe-actions { transition: none; }
+.swipe-actions button, .swipe-undo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--surface-sunken);
+}
+.swipe-actions button {
+  flex-direction: column;
+  width: calc(100% / 3);
+  cursor: pointer;
+}
+.swipe-actions button:focus-visible { outline-offset: -3px; }
+.swipe-actions button:active { filter: brightness(.9); }
+.swipe-actions [data-swipe="extend"] {
   color: var(--warning);
   background: var(--warning-soft);
 }
-.task-swipe:is([data-gesture="take"], [data-gesture="finish"]) .swipe-hint {
+.swipe-actions button:last-child {
+  position: absolute;
+  inset: 0 0 0 auto;
   color: var(--accent-contrast);
   background: var(--accent);
+  transition: width var(--transition);
 }
-.task-swipe[data-gesture="undo-take"] .swipe-hint {
-  width: 100%;
+.swipe-actions [data-swipe="finish"]:last-child {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.task-swipe.is-full .swipe-actions button:last-child { width: 100%; }
+.swipe-undo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
   color: var(--danger);
   background: var(--danger-soft);
   border: 1px solid currentColor;
   border-radius: inherit;
+  transition: opacity var(--transition);
+}
+.task-swipe.is-holding .swipe-undo { opacity: 1; }
+@container (max-width: 285px) {
+  .swipe-actions button { font-size: 11px; }
+}
+@container (max-width: 238px) {
+  .swipe-actions span { position: absolute; clip-path: inset(50%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .task-swipe > .task-row { transition: none; }
+  .task-swipe > .task-row, .swipe-actions, .swipe-actions button:last-child, .swipe-undo { transition: none; }
 }

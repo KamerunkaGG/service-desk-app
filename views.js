@@ -225,7 +225,14 @@
       </button>`;
       if (app.role !== "tech" || done || !["new", "work"].includes(task.status)) return row;
       return `<div class="task-swipe" data-status="${task.status}">
-        <span class="swipe-hint" aria-hidden="true"></span>
+        <div class="swipe-actions" inert>
+          <button type="button" data-swipe="object-history" aria-label="История объекта">${icon("book")}<span>История</span></button>
+          <button type="button" data-swipe="extend" aria-label="Запросить продление">${icon("clock")}<span>Продлить</span></button>
+          ${task.status === "work"
+            ? `<button type="button" data-swipe="finish">${icon("check")}<span>Завершить</span></button>`
+            : `<button type="button" data-swipe="take" aria-label="Взять в работу">${icon("check")}<span>Взять</span></button>`}
+        </div>
+        ${task.status === "work" ? `<span class="swipe-undo" aria-hidden="true">${icon("arrow-left")} Отменить взятие</span>` : ""}
         ${row}
       </div>`;
     }
