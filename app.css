@@ -3137,14 +3137,68 @@ dialog {
   font-size: var(--text-body);
   line-height: 1.5;
 }
-.screenshot-image-preview {
-  display: block;
+.screenshot-import,
+.screenshot-import > *,
+.screenshot-import .field,
+.screenshot-data-stage,
+.screenshot-merge-stage {
+  min-width: 0;
+  max-width: 100%;
+}
+.screenshot-import input[type="file"] {
   width: 100%;
-  max-height: 260px;
-  object-fit: contain;
+  min-width: 0;
+  max-width: 100%;
+}
+.screenshot-image-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-2);
+  gap: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
+}
+.screenshot-image-preview > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  max-height: 230px;
+  max-height: min(230px, 32dvh);
+  object-fit: contain;
+  object-position: center;
+  border-radius: var(--radius-sm);
+}
+.screenshot-image-preview > p {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.screenshot-import .screenshot-raw pre {
+  margin: 8px 0 0;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.screenshot-import .ocr-address-compare {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ocr-address-compare p, .ocr-import-contact, .ocr-merge-contact > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .screenshot-import .ocr-address-compare { grid-template-columns: minmax(0, 1fr); }
 }
 .screenshot-ocr-status {
   display: flex;
@@ -3256,7 +3310,7 @@ dialog {
 }
 .ocr-merge-contact {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 6px;
   align-items: center;
 }
@@ -4425,3 +4479,7 @@ html[data-theme="light"] .task-swipe:hover::after { border-color: var(--hover-ed
 @media (prefers-reduced-motion: reduce) {
   .task-swipe > .task-row, .swipe-actions, .swipe-actions button, .swipe-actions button:last-child, .swipe-undo { transition: none; }
 }
+
+/* Keep the import footer inside the actual drawer padding on every viewport. */
+.screenshot-import .formactions { bottom: -20px; margin: 6px -20px -20px; padding-inline: 20px; }
+@media (max-width: 520px) { .screenshot-import .formactions { bottom: -14px; margin: 6px -14px -14px; padding-inline: 14px; } }

@@ -445,7 +445,7 @@ function screenshotImportDialog(){
   const fileInput=$("#screenshot-image"),preview=$("#screenshot-image-preview"),runButton=$("#screenshot-ocr-run"),status=$("#screenshot-ocr-status"),error=$("#screenshot-ocr-error"),dataStage=$("#screenshot-data-stage"),mergeStage=$("#screenshot-merge-stage"),contactList=$("#screenshot-contact-list"),rawText=$("#screenshot-raw-text"),closeButton=$("#close");
   let selectedFile=null,extracted=null,mergeTarget=null,mergeAlias=null,previewUrl="",running=false,nextContactIndex=0;
   function showError(message){error.textContent=message||"";error.hidden=!message}
-  function clearImagePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=""}preview.querySelector("img").removeAttribute("src")}
+  function clearImagePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=""}preview.querySelector("img").removeAttribute("src");preview.querySelector("p").textContent="";preview.hidden=true}
   function readData(){return{panel:$("#screenshot-panel").value.trim(),address:$("#screenshot-address").value.trim(),note:$("#screenshot-note").value.trim(),contacts:screenshotReadContacts(contactList)}}
   function addContact(contact={}){contactList.insertAdjacentHTML("beforeend",screenshotContactRowHtml(contact,nextContactIndex));nextContactIndex+=1}
   function renderMerge(){
@@ -498,12 +498,12 @@ function screenshotImportDialog(){
   }
   fileInput.addEventListener("change",()=>{
     selectedFile=fileInput.files&&fileInput.files[0]||null;showError("");status.hidden=true;status.textContent="";dataStage.hidden=true;mergeStage.hidden=true;extracted=null;
-    if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=""}
-    if(!selectedFile){preview.hidden=true;runButton.disabled=true;return}
+    clearImagePreview();runButton.textContent="Распознать данные";runButton.disabled=true;
+    if(!selectedFile)return;
     const supported=/^image\/(?:png|jpeg|webp|bmp|gif|heic|heif)$/i.test(selectedFile.type);
-    runButton.disabled=!supported||selectedFile.size>30*1024*1024;
-    if(!supported)showError("Выберите изображение JPG, PNG или WebP.");else if(selectedFile.size>30*1024*1024)showError("Размер изображения превышает 30 МБ.");
-    previewUrl=URL.createObjectURL(selectedFile);preview.querySelector("img").src=previewUrl;preview.querySelector("p").textContent=selectedFile.name+" · "+Math.max(1,Math.round(selectedFile.size/1024))+" КБ";preview.hidden=false;
+    if(!supported){showError("Выберите изображение JPG, PNG или WebP.");return}
+    if(selectedFile.size>30*1024*1024){showError("Размер изображения превышает 30 МБ.");return}
+    previewUrl=URL.createObjectURL(selectedFile);preview.querySelector("img").src=previewUrl;preview.querySelector("p").textContent=selectedFile.name+" · "+Math.max(1,Math.round(selectedFile.size/1024))+" КБ";preview.hidden=false;runButton.disabled=false;
   });
   runButton.addEventListener("click",async()=>{
     if(!selectedFile||running)return;running=true;runButton.disabled=true;fileInput.disabled=true;closeButton.disabled=true;showError("");status.hidden=false;status.textContent="Читаю скриншот…";
