@@ -138,6 +138,7 @@
           count: active,
           alert: app.role === "console" && pending > 0
         },
+        { page: "service", label: "Техобслуживание", icon: "wrench" },
         { page: "archive", label: "Архив", icon: "archive" },
         { page: "directory", label: "Справочник", icon: "book" },
         { page: "settings", label: "Настройки", icon: "settings" }
@@ -150,7 +151,7 @@
           return `<button class="nav${selected ? " is-active" : ""}" type="button" data-page="${item.page}"
             aria-label="${esc(item.label)}${item.count ? `, ${item.count}` : ""}"
             ${selected ? 'aria-current="page"' : ""}>
-            ${icon(item.icon)}<span class="nav-label">${item.label}</span>${count}
+            ${icon(item.icon)}<span class="nav-label">${item.page==="service" ? '<span class="service-long">Техобслуживание</span>' : item.label}</span>${count}
           </button>`;
         })
         .join("");
@@ -215,7 +216,7 @@
         ${panelWithDue(taskPanel(task), due, task.urgent, !done && task.status === "work")}
         <span class="task-main">
           <span class="task-title">${esc(taskAddress(task))}</span>
-          <span class="task-fault">${icon("wrench")}${esc(task.fault || "Неисправность не указана")}</span>
+          <span class="task-fault">${icon("wrench")}${task.serviceFor ? "ТО · " : ""}${esc(task.fault || "Неисправность не указана")}</span>
           ${done && result ? `<span class="task-result">${icon("check")}${esc(result)}</span>` : ""}
           ${done && comment ? `<span class="task-comment">${esc(comment)}</span>` : ""}
           ${contact ? `<span class="task-contact">${icon("phone")}${esc(contactText(contact))}</span>` : ""}
@@ -338,6 +339,35 @@
       </div>`;
     }
 
+    function servicePage() {
+      const links = app.helpers.maintenanceIndex(app.db.tasks);
+      const groups = new Map();
+      for (const source of app.db.tasks) {
+        const job = links.get(source.id);
+        if (!source.serviceNeed || source.deletedAt || job?.status === "done") continue;
+        if (!groups.has(source.objectId)) groups.set(source.objectId, []);
+        groups.get(source.objectId).push({source, job});
+      }
+      const cards = [];
+      for (const rows of groups.values()) {
+        if (!rows.some(({source,job}) => app.helpers.matches(source) || (job && app.helpers.matches(job)))) continue;
+        const first = rows[0].source;
+        cards.push(`<section class="panel service-group">
+          <header><span class="task-panel">${esc(taskPanel(first))}</span>
+            <h2>${esc(taskAddress(first))}</h2><span class="archive-count">${rows.length}</span></header>
+          ${rows.map(({source,job}) => `<article class="service-item">
+            <div><strong>${esc(source.serviceNeed)}</strong>
+              <button type="button" class="btn text small" data-act="details" data-id="${esc(source.id)}">Исходная задача · ${esc(fmt(source.completedAt))}</button>
+            </div>
+            ${job ? `<button type="button" class="btn secondary" data-act="details" data-id="${esc(job.id)}">В работе ${icon("chevron-right")}</button>`
+              : `<button type="button" class="btn" data-act="service-create" data-id="${esc(source.id)}">${icon("plus")}Создать задачу</button>`}
+          </article>`).join("")}
+        </section>`);
+      }
+      return `<div class="task-board">${heading("Техобслуживание")}
+        <div class="service-list">${cards.join("") || empty(groups.size ? "Ничего не найдено" : "Нет необходимых работ")}</div></div>`;
+    }
+
     function archivePage() {
       const tasks = visible(true);
       const message = archiveRangeMessage();
@@ -425,9 +455,10 @@
       const done = task.status === "done";
       return `<button type="button" class="history-task" data-act="details" data-id="${esc(task.id)}" aria-haspopup="dialog">
         ${statusBadges(task, done)}
-        <span class="detail-fault"><strong>Неисправность</strong>${esc(task.fault || "Неисправность не указана")}</span>
+        <span class="detail-fault"><strong>${task.serviceFor ? "Техобслуживание" : "Неисправность"}</strong>${esc(task.fault || "Неисправность не указана")}</span>
         ${done ? `<span class="detail-result"><strong>Что сделано</strong>${esc(task.result || "Результат не указан")}</span>` : ""}
         ${done && task.comment?.trim() ? `<span class="note-copy"><strong>Комментарий</strong>${esc(task.comment)}</span>` : ""}
+        ${task.serviceNeed ? `<span class="note-copy"><strong>Техобслуживание</strong>${esc(task.serviceNeed)}</span>` : ""}
         <span class="history-task-foot">
           <span>Создана <time datetime="${esc(task.createdAt)}">${esc(fmtCompact(task.createdAt))}</time></span>
           ${done ? `<span>Закрыта <time datetime="${esc(task.completedAt)}">${esc(fmtCompact(task.completedAt))}</time></span>` : "<span>Активная задача</span>"}
@@ -619,7 +650,7 @@
         actions.push(`<button type="button" class="btn${pending ? " secondary" : ""}" data-act="finish" data-id="${esc(task.id)}">Завершить с пульта</button>`);
       }
       if (object) actions.push(`<button type="button" class="btn secondary" data-act="object-history" data-id="${esc(task.id)}">История объекта</button>`);
-      if (app.role === "console") actions.push(`<button type="button" class="btn danger-outline" data-act="trash-task" data-id="${esc(task.id)}">В корзину</button>`);
+      if (app.role === "console" && !task.serviceNeed) actions.push(`<button type="button" class="btn danger-outline" data-act="trash-task" data-id="${esc(task.id)}">В корзину</button>`);
       const grid = app.role === "tech" && task.status === "work" && actions.length === 4;
       return `<div class="task-detail-actions${grid ? " tech-actions" : ""}">${actions.join("")}</div>`;
     }
@@ -637,15 +668,20 @@
       const done = task.status === "done";
       const pending = task.extension && task.extension.status === "pending";
       const extension = task.extension;
+      const linked = task.serviceNeed && app.helpers.maintenanceIndex(app.db.tasks).get(task.id);
+      const pendingService = task.serviceNeed && linked?.status !== "done";
       const content = `
         <div class="detail-body">
           <div class="detail-address-row">
             <span>${esc(address)}</span>
             <button type="button" class="icon-btn" data-copy="${esc(address)}" aria-label="Скопировать адрес" title="Скопировать адрес">${icon("copy")}</button>
           </div>
-          <div class="detail-fault"><h3>Неисправность</h3>${esc(task.fault || "Неисправность не указана")}</div>
+          <div class="detail-fault"><h3>${task.serviceFor ? "Техобслуживание" : "Неисправность"}</h3>${esc(task.fault || "Неисправность не указана")}</div>
           ${done ? `<div class="detail-result"><h3>Что сделано</h3>${esc(task.result || "Результат не указан")}</div>` : ""}
           ${done && task.comment ? `<section class="detail-section"><h3>Комментарий</h3><p class="note-copy">${esc(task.comment)}</p></section>` : ""}
+          ${task.serviceNeed ? `<section class="detail-section"><h3>Техобслуживание</h3><p class="note-copy">${esc(task.serviceNeed)}</p>
+            ${linked ? `<button class="btn secondary small" data-act="details" data-id="${esc(linked.id)}">${pendingService ? "В работе" : "Выполненная работа"}</button>` : ""}</section>` : ""}
+          ${task.serviceFor ? `<button class="btn secondary small" data-act="details" data-id="${esc(task.serviceFor)}">Исходная задача</button>` : ""}
           ${pending ? `<div class="request-banner">
             <div class="request-copy"><span class="badge badge--warning">${icon("clock")}Запрос продления</span>
               <strong>${extension.hours ? `Техник просит +${extension.hours} ч` : "Техник просит снять срок"}</strong>
@@ -675,7 +711,7 @@
         </div>`;
       return {
         badges: !done && task.urgent ? `<span class="badges">${badge("Срочно", "danger")}</span>` : "",
-        kicker: done ? "Архив" : "Задача",
+        kicker: pendingService || task.serviceFor ? "Техобслуживание" : done ? "Архив" : "Задача",
         title: `Пульт ${panel}`,
         content,
         actions: detailActions(task)
@@ -688,7 +724,7 @@
       empty,
       metrics,
       tasksPage,
-      archivePage,
+      archivePage, servicePage,
       directoryPage,
       objectPage,
       settingsPage,
