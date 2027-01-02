@@ -208,7 +208,46 @@
   /* --------------------------------------------------------------- dialog */
 
   const modal = document.getElementById("modal");
-  let dialogReturnFocus = null;
+  // Fixed descendants of a zoomed body use logical CSS pixels.
+
+  function fitDialogs() {
+    const viewport = window.visualViewport;
+    const zoom = Number(body.style.zoom) || 1;
+    const height = (viewport?.height || innerHeight) / zoom;
+    for (const dialog of document.querySelectorAll("dialog")) {
+      dialog.style.setProperty("--visible-w", (viewport?.width || innerWidth) / zoom + "px");
+      dialog.style.setProperty("--visible-h", height + "px");
+      dialog.style.setProperty("--visible-x", (viewport?.offsetLeft || 0) / zoom + "px");
+      dialog.style.setProperty("--visible-y", (viewport?.offsetTop || 0) / zoom + "px");
+      dialog.toggleAttribute("data-short", height < 480);
+    }
+
+  }
+  window.visualViewport?.addEventListener("resize", fitDialogs);
+  window.visualViewport?.addEventListener("scroll", fitDialogs);
+  window.addEventListener("resize", fitDialogs);
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("beforetoggle", fitDialogs);
+  }
+  new MutationObserver(fitDialogs).observe(body,{attributes:true,attributeFilter:["style"]});
+  fitDialogs();
+
+  // Wait for the dialog's actual layout after the keyboard changes the viewport.
+  const heights=new WeakMap();
+  const resizeDialog=new ResizeObserver(entries=>{
+    for(const {target:dialog,contentRect} of entries){
+      const previous=heights.get(dialog);
+      heights.set(dialog,contentRect.height);
+      const field=document.activeElement;
+      if(!dialog.open || !(previous>contentRect.height) || !dialog.contains(field) ||
+         !field.matches("input,textarea,select")) continue;
+      const scroller=dialog.hasAttribute("data-short") ? dialog : field.closest(".modal-body") || dialog;
+      const bounds=scroller.getBoundingClientRect(), rect=field.getBoundingClientRect();
+      if(rect.bottom>bounds.bottom || rect.top<bounds.top)
+        scroller.scrollTop+=(rect.top-bounds.top-12)/(Number(body.style.zoom)||1);
+    }
+  });
+  document.querySelectorAll("dialog").forEach(dialog=>resizeDialog.observe(dialog));
 
   function focusDialog() {
     if (!modal?.open) return;
@@ -220,11 +259,7 @@
 
   modal?.addEventListener("toggle", () => {
     if (modal.open) {
-      dialogReturnFocus = document.activeElement;
       requestAnimationFrame(focusDialog);
-    } else if (dialogReturnFocus && document.contains(dialogReturnFocus)) {
-      dialogReturnFocus.focus({ preventScroll: true });
-      dialogReturnFocus = null;
     }
   });
 

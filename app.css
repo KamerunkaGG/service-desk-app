@@ -2800,156 +2800,117 @@ html[data-locked="off"] .role-gate[aria-hidden="false"] {
 dialog {
   color: var(--ink);
 }
-#modal {
+/* Both native dialogs share the visible area above the on-screen keyboard. */
+#modal, #key-dialog {
+  --pad: clamp(14px, 3vw, 20px);
+  --edge: clamp(10px, 3vw, 24px);
+  --limit: 596px;
+  --left-gap: max(var(--edge), env(safe-area-inset-left, 0px));
+  --right-gap: max(var(--edge), env(safe-area-inset-right, 0px));
+  --top-gap: max(var(--edge), env(safe-area-inset-top, 0px));
+  --bottom-gap: max(var(--edge), env(safe-area-inset-bottom, 0px));
+  --available-w: calc(var(--visible-w, 100dvw) - var(--left-gap) - var(--right-gap));
+  --available-h: calc(var(--visible-h, 100dvh) - var(--top-gap) - var(--bottom-gap));
   position: fixed;
-  inset: 0 0 0 auto;
-  display: none;
-  flex-direction: column;
-  width: min(620px, 100vw);
-  max-width: 100vw;
-  height: 100dvh;
-  max-height: 100dvh;
+  inset: auto;
+  left: calc(var(--visible-x, 0px) + var(--left-gap) + var(--available-w) / 2);
+  top: calc(var(--visible-y, 0px) + var(--top-gap) + var(--available-h) / 2);
+  transform: translate(-50%, -50%);
+  width: min(var(--limit), var(--available-w));
+  max-width: none;
+  height: auto;
+  max-height: var(--available-h);
   margin: 0;
   padding: 0;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0;
-  background: var(--surface);
-  box-shadow: var(--shadow-drawer);
-  overflow: hidden;
-}
-#modal[open] {
-  display: flex;
-  animation: drawer-in var(--transition-slow) both;
-}
-#modal[data-size="wide"] {
-  width: min(860px, 100vw);
-}
-@keyframes drawer-in {
-  from { transform: translateX(22px); opacity: 0.6; }
-  to { transform: translateX(0); opacity: 1; }
-}
-#modal::backdrop {
-  background: rgba(13, 21, 41, 0.36);
-  backdrop-filter: blur(2px);
-}
-.modal-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px 14px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-  flex: 0 0 auto;
-}
-.modal-head h2 {
-  margin-top: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
   color: var(--ink);
-  font-size: var(--text-xl);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-.modal-kicker:empty { display: none; }
-.modal-kicker:empty + h2 { margin-top: 0; }
-.modal-close {
-  width: 34px;
-  height: 34px;
-  margin-top: -3px;
-  color: var(--ink-muted);
-  border-color: var(--line);
-}
-.modal-close:hover {
-  color: var(--ink);
-}
-.modal-body {
-  min-height: 0;
-  flex: 1;
-  padding: 18px 20px 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
   overflow: auto;
   overscroll-behavior: contain;
 }
-#modal > .task-detail-actions {
-  flex: 0 0 auto;
-}
-.modal-body .task-detail-actions {
-  margin: 20px -20px -22px;
-  border-top: 1px solid var(--line);
-}
-.modal-body .formactions {
-  position: sticky;
-  bottom: -22px;
-  z-index: 2;
-  margin: 22px -20px -22px;
-  padding: 13px 20px calc(13px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-}
-#modal.task-dialog {
-  inset: 0;
-  margin: auto;
-  width: min(596px, 96vw);
-  height: fit-content;
-  max-height: 94dvh;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-pop);
-  animation-name: task-in;
-}
-@keyframes task-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.task-dialog .modal-head { align-items: center; gap: 10px; }
-.task-dialog .modal-head > div { min-width: 0; overflow-wrap: anywhere; }
-.task-dialog .modal-head .badges { margin-left: auto; }
-.task-dialog .modal-close { flex-shrink: 0; }
-.task-dialog .modal-kicker { color: var(--accent-ink); }
-.task-dialog .modal-body { flex: 0 1 auto; }
-.task-dialog .task-detail-actions .btn { font-size: var(--text-sm); }
-@media (max-width: 520px), (max-height: 480px) {
-  #modal.task-dialog {
-    width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    border: 0;
-    border-radius: 0;
-  }
-  .task-dialog .modal-body { flex: 1; }
-  .detail-address-row .icon-btn { width: 40px; height: 40px; }
-  .detail-address-row { font-size: var(--text-lg); }
-}
-@media (max-height: 480px) {
-  #modal.task-dialog { overflow-y: auto; }
-  .task-dialog .modal-body { flex: none; overflow: visible; }
-}
-#key-dialog {
-  width: min(430px, calc(100vw - 24px));
-  max-width: none;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-}
-#key-dialog::backdrop {
+#modal[data-size="wide"] { --limit: 860px; }
+#key-dialog { --limit: 430px; }
+#modal[open] { display: flex; flex-direction: column; }
+#modal[open], #key-dialog[open] { animation: dialog-in var(--transition) both; }
+@keyframes dialog-in { from { opacity: 0; } to { opacity: 1; } }
+#modal::backdrop, #key-dialog::backdrop {
   background: rgba(13, 21, 41, 0.36);
   backdrop-filter: blur(2px);
 }
-.key-form {
-  padding: 20px;
+#modal .modal-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px var(--pad);
+  border-bottom: 1px solid var(--line);
 }
-.key-form h2 {
-  margin-bottom: 14px;
-  font-size: var(--text-lg);
+.modal-head > div { min-width: 0; overflow-wrap: anywhere; }
+.modal-head .badges { margin-left: auto; }
+.modal-head h2, .key-form h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-xl);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -.03em;
+  line-height: 1.2;
 }
-.key-form .formactions {
-  margin-top: 16px;
+.modal-kicker { color: var(--accent-ink); }
+.modal-kicker:empty { display: none; }
+#modal #close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--ink-muted);
+  border-color: transparent;
+  background: var(--surface-sunken);
+  box-shadow: none;
 }
-
+#modal #close:hover { color: var(--ink); }
+#modal #close:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+#modal .modal-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: var(--pad);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px 86px;
+}
+.key-form { padding: var(--pad); }
+.key-form h2 { margin-bottom: var(--pad); }
+#modal .formactions, #key-dialog .formactions, #modal > .task-detail-actions {
+  flex: none;
+  gap: var(--space-2);
+  padding: 12px var(--pad);
+  background: var(--surface-soft);
+  border-top: 1px solid var(--line);
+}
+#modal .formactions, #key-dialog .formactions {
+  margin: var(--pad) calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  z-index: 2;
+}
+#modal .formactions .btn, #key-dialog .formactions .btn, #modal .task-detail-actions .btn {
+  min-height: 42px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#modal .tech-actions .btn { min-height: 48px; }
+#modal .task-detail-actions .btn { font-size: var(--text-sm); }
+@media (max-width: 520px) {
+  #modal .formactions .btn, #key-dialog .formactions .btn { flex: 1 1 110px; }
+  .detail-address-row .icon-btn { width: 40px; height: 40px; }
+  .detail-address-row { font-size: var(--text-lg); }
+}
+@media (pointer: coarse) {
+  dialog :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size: max(16px, 1em); }
+}
+#modal[data-short] .modal-body { flex: none; overflow: visible; }
+#modal[data-short] .formactions, #key-dialog[data-short] .formactions { position: static; }
 /* ---------------------------------------------------------------- backup --- */
 
 .backup-dialog {
@@ -3323,13 +3284,7 @@ dialog {
 .screenshot-import .check {
   min-height: 30px;
 }
-.screenshot-import .formactions {
-  position: sticky;
-  bottom: -22px;
-  margin: 6px -20px -22px;
-  padding: 13px 20px calc(13px + env(safe-area-inset-bottom));
-  background: var(--surface);
-}
+
 
 /* ------------------------------------------------------------------ toast --- */
 
@@ -3675,10 +3630,7 @@ dialog {
   .auth-heading h2 {
     font-size: 23px;
   }
-  .modal-body .formactions,
-  .screenshot-import .formactions {
-    bottom: -22px;
-  }
+
 }
 
 @media (max-width: 520px) {
@@ -3721,28 +3673,16 @@ dialog {
   .directory-row {
     grid-template-columns: 72px minmax(0, 1fr) max-content;
   }
-  #modal {
-    border-left: 0;
-  }
-  .modal-head {
-    padding: 14px 16px 12px;
-  }
+
+
   .modal-head h2 {
     font-size: 18px;
   }
-  .modal-body {
-    padding: 15px 16px 20px;
-  }
+
   .modal-body .task-detail-actions {
     margin: 20px -16px -20px;
   }
-  .modal-body .formactions,
-  .screenshot-import .formactions {
-    margin-left: -16px;
-    margin-right: -16px;
-    padding-left: 16px;
-    padding-right: 16px;
-  }
+
   .detail-body {
     padding: 0;
   }
@@ -4157,9 +4097,7 @@ body {
 .detail-address-row { font-size: 19px; letter-spacing: -0.025em; }
 .fact-grid { border-radius: 14px; }
 .detail-fault, .detail-result { border-radius: 14px; padding: 15px 17px; }
-#modal { border-radius: 22px; box-shadow: var(--shadow-pop); }
-.modal-head { padding: 18px 20px; }
-.modal-body { padding: 18px 20px 20px; }
+
 
 :where(button, a, input, select, textarea, summary):focus-visible {
   outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
@@ -4312,7 +4250,7 @@ html[data-theme="dark"] {
 .task-identity .task-due { white-space:normal }
 .modal-body .task-detail-actions { margin:18px -20px -20px }
 @media(max-width:520px) {
-  .modal-body { padding:14px }
+
   .modal-body .task-detail-actions { margin:16px -14px -14px }
   .task-row .task-identity .task-panel { overflow-wrap:anywhere }
   .task-board .page-actions .btn { font-size:13px }
@@ -4480,9 +4418,7 @@ html[data-theme="light"] .task-swipe:hover::after { border-color: var(--hover-ed
   .task-swipe > .task-row, .swipe-actions, .swipe-actions button, .swipe-actions button:last-child, .swipe-undo { transition: none; }
 }
 
-/* Keep the import footer inside the actual drawer padding on every viewport. */
-.screenshot-import .formactions { bottom: -20px; margin: 6px -20px -20px; padding-inline: 20px; }
-@media (max-width: 520px) { .screenshot-import .formactions { bottom: -14px; margin: 6px -14px -14px; padding-inline: 14px; } }
+
 
 
 .service-list, .service-group { display:grid; gap:var(--space-2); min-width:0 }

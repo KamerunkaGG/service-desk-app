@@ -1,17 +1,17 @@
-const CACHE = "smena-shell-v116";
+const CACHE = "smena-shell-v117";
 const FILES = [
   "./",
   "./index.html",
-  "./app.css?v=116",
+  "./app.css?v=117",
   "./assets/ocr/tesseract.min.js?v=62",
   "./assets/ocr/importer.js?v=62",
   "./supabase.js?v=91",
   "./project.js?v=91",
   "./cloud.js?v=91",
   "./security.js?v=91",
-  "./views.js?v=116",
-  "./app.js?v=116",
-  "./ui.js?v=109",
+  "./views.js?v=117",
+  "./app.js?v=117",
+  "./ui.js?v=117",
   "./manifest.json",
   "./icon.svg",
   "./assets/fonts/golos-400.ttf",

@@ -1,7 +1,7 @@
 
 (()=>{"use strict";
 const KEY="smena.dispatch.v1",UI_SCALE_KEY="smena.uiScale.v1",SHUNT_FAULT="Подрабатывает шлейф",faults=["НРТ","ПС в тревоге","Не могут сдать под охрану",SHUNT_FAULT,"Не работает КТС брелок"],faultSummaryDefaults=["НРТ","ПС в тревоге","Не могут сдать под охрану",SHUNT_FAULT,"КТС"],results=["Заменил датчик Astra 8","Заменил датчик КРС","Заменил считыватель ключа","Заменил комплект Astra R","Заменил датчик Astra 7","Заменил датчик Astra 621","Свой вариант"];
-const TRASH_TTL=30*24*60*60*1000,LOCAL_STORAGE_ESTIMATE=5*1024*1024; let db={version:1,objects:[],tasks:[],events:[]},secureKey=null,persistenceBusy=0,appUnlocked=false,uiScale=readScale(),role="console",page=role==="console"?"tasks":"board",picked=null,fromPage="directory",q="",toastTimer,resizeTimer,taskFilter="all",archiveFilter="all",archiveSort="recent",archiveFrom="",archiveTo="",taskCountsByObject=new Map(),objectById=new Map(),registryPage=0,objectHistoryPage=0,historyObjectId=null,staffName="";
+const TRASH_TTL=30*24*60*60*1000,LOCAL_STORAGE_ESTIMATE=5*1024*1024; let db={version:1,objects:[],tasks:[],events:[]},secureKey=null,persistenceBusy=0,appUnlocked=false,uiScale=readScale(),role="console",page=role==="console"?"tasks":"board",picked=null,fromPage="directory",q="",toastTimer,taskFilter="all",archiveFilter="all",archiveSort="recent",archiveFrom="",archiveTo="",taskCountsByObject=new Map(),objectById=new Map(),registryPage=0,objectHistoryPage=0,historyObjectId=null,staffName="";
 const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),id=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2),now=()=>new Date().toISOString();
 const views = window.SmenaViews.create({
   get db() { return db; },
@@ -80,7 +80,7 @@ function icon(name) {
   const symbol = alias[name] || name;
   return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-' + symbol + '"></use></svg>';
 }
-function nav() { $("#nav").innerHTML = views.nav(); }
+function nav(background) { updateMarkup($("#nav"),views.nav(),background); }
 function matches(t){if(!q)return true;let o=obj(t),xs=[t.panelSnapshot,t.addressSnapshot,t.fault,t.result,t.comment,t.serviceNeed,...(t.contactsSnapshot||[]).flatMap(c=>[c.phone,c.name,c.position]),o&&o.panel,o&&o.address,...(o&&o.aliases||[]).map(a=>a.number),...(o?normalizedContacts(o).flatMap(c=>[c.phone,c.name,c.position]):[])];return xs.some(x=>directoryContains(x,q))}
 let appNavTrail=[],appNavIndex=-1;
 function currentNavigation(){return {smenaNavigation:true,page,picked,fromPage,q,taskFilter,archiveFilter,archiveFrom,archiveTo,scrollY:window.scrollY}}
@@ -311,13 +311,90 @@ function settingsPage() { return views.settingsPage(); }
 function syncBusy() {
   document.documentElement.dataset.busy = persistenceBusy > 0 ? "true" : "false";
 }
-function render() {
+// Match records by identity so insertions do not repurpose the focused row.
+function rowKey(el) {
+  if (!el?.dataset) return "";
+  const d=el.dataset;
+  if (d.anchor) return "item:"+d.anchor;
+  if (d.object) return "object:"+d.object;
+  if (d.id) return d.act+":"+d.id;
+  if (d.page) return "page:"+d.page;
+  return "";
+}
+
+function patchChildren(parent, next) {
+  const keys=new Map();
+  for(const child of parent.children) if(rowKey(child)) keys.set(rowKey(child),child);
+  let current=parent.firstChild;
+  for(const fresh of Array.from(next.childNodes)){
+    const key=rowKey(fresh);
+    const old=key ? keys.get(key) : current;
+    if(!old || rowKey(old)!==key || old.nodeName!==fresh.nodeName){
+      parent.insertBefore(fresh,current);
+      continue;
+    }
+    if(old!==current) parent.insertBefore(old,current);
+    if(old.nodeType===Node.TEXT_NODE){
+      if(old.data!==fresh.data) old.data=fresh.data;
+    }else if(!old.isEqualNode(fresh)){
+      for(const name of old.getAttributeNames()){
+        if(name==="open" && old.tagName==="DETAILS") continue;
+        if(!fresh.hasAttribute(name)) old.removeAttribute(name);
+      }
+      for(const name of fresh.getAttributeNames()){
+        if(old.getAttribute(name)!==fresh.getAttribute(name)) old.setAttribute(name,fresh.getAttribute(name));
+      }
+      patchChildren(old,fresh);
+      if(old.type==="checkbox") old.checked=old.defaultChecked;
+    }
+    current=old.nextSibling;
+  }
+  while(current){
+    const stale=current;
+    current=current.nextSibling;
+    stale.remove();
+  }
+}
+
+function updateMarkup(parent,html,background){
+  if(!background){parent.innerHTML=html;return}
+  const template=document.createElement("template");
+  template.innerHTML=html;
+  patchChildren(parent,template.content);
+}
+
+function keepReadingPosition(){
+  const y=window.scrollY, focused=document.activeElement;
+  const anchors=[];
+  if(y>0){
+    const edge=$(".app-bar")?.getBoundingClientRect().bottom || 0;
+    for(const node of document.querySelectorAll("#view [data-anchor],#view [data-object],#view .task-row,#view .history-task")){
+      const rect=node.getBoundingClientRect();
+      if(rect.bottom>edge && rect.top<innerHeight && (rect.top>=edge || rect.height<innerHeight/2)) anchors.push([node,rect.top]);
+    }
+  }
+  return ()=>{
+    if(focused?.isConnected && document.activeElement===document.body && focused!==document.body)
+      focused.focus({preventScroll:true});
+    const anchor=anchors.find(([node])=>node.isConnected);
+    if(!anchor) return;
+    const dy=anchor[0].getBoundingClientRect().top-anchor[1];
+    if(Math.abs(dy)>=1) window.scrollBy({top:dy,behavior:"instant"});
+  };
+}
+
+function dialogOpen(){return $("#modal").open || $("#key-dialog").open}
+
+function render(background=false,reason="clock") {
+  const restore=background ? keepReadingPosition() : null;
+  if(background && reason==="clock" && cancelTaskGesture.active()) return;
+  const resumeSwipe=background && cancelTaskGesture.resume();
   cancelTaskGesture();
   if (role === "console" && page === "board") page = "tasks";
   if (role === "tech" && page === "tasks") page = "board";
   purgeExpiredTrash();
   rebuildTaskCountsByObject();
-  nav();
+  nav(background);
   syncNavigationButtons();
   document.querySelectorAll(".role").forEach((button) => {
     const active = button.dataset.role === role;
@@ -340,7 +417,10 @@ function render() {
   $("#search").closest(".search").hidden = page === "settings";
   $("#search").placeholder = page === "archive" ? "Поиск в архиве" : page === "directory" || page === "object" ? "Поиск объектов" : "Поиск задач";
   document.title = pageTitle + " · Смена";
-  $("#view").innerHTML = page === "service" ? views.servicePage() : page === "settings" ? settingsPage() : page === "archive" ? archivePage() : page === "directory" ? directoryPage() : page === "object" ? objectPage() : tasksPage();
+  const html = page === "service" ? views.servicePage() : page === "settings" ? settingsPage() : page === "archive" ? archivePage() : page === "directory" ? directoryPage() : page === "object" ? objectPage() : tasksPage();
+  updateMarkup($("#view"),html,background);
+  if(resumeSwipe) resumeSwipe();
+  restore?.();
   syncBusy();
 }
 function modal(title, kicker, html, detail = null) {
@@ -442,7 +522,7 @@ function taskForm(){
    const checked=f.elements.service.checked;
    $("#service-field").hidden=!checked;
    f.elements.need.required=checked;
-   button.textContent=checked?"Завершить":"Завершить и в архив";
+   button.textContent=checked?"Завершить и в ТО":"Завершить и в архив";
  };
  f.elements.service.onchange=updateNeed;
  f.elements.result.onchange=()=>{let custom=f.elements.result.value==="Свой вариант";$("#customres").hidden=!custom;f.elements.custom.required=custom};
@@ -735,6 +815,15 @@ function bindTaskGestures(view) {
     e.preventDefault();
     e.stopImmediatePropagation();
   }, true);
+  reset.active=()=>!!gesture||!!opened;
+  reset.resume=()=>{
+    const g=opened;
+    if(!g || gesture) return null;
+    return ()=>{
+      g.task=db.tasks.find(t=>t.id===g.row.dataset.id);
+      if(g.task && available(g)) settle(g,true);
+    };
+  };
   return reset;
 }
 async function saveTaskAction(t,change,message){
@@ -795,6 +884,7 @@ function showBackupNoticeFromHash(){
 }
 
 const passwordForm=$("#password-form"),passwordInput=$("#app-password"),passwordError=$("#password-error"),passwordSubmit=passwordForm.querySelector("[type=submit]");
+let pendingForm=null;
 let cloud,refreshing=false,generation=0,shared={urgent:true,deadlines:true},deferred=false,recovery=false
 const connectKey="smena.project.v1", connection=window.SMENA_PROJECT||JSON.parse(localStorage.getItem(connectKey)||"null")
 function sayError(err){
@@ -826,26 +916,27 @@ async function refresh(){
  refreshing=true
  try{
    const pending=await client.resolve();if(pending!==null)recovery=true
-   if(pending===true&&$("#modal").open)$("#modal").close();const view=await client.snapshot(recovery||pending!==null)
+   const view=await client.snapshot(recovery||pending!==null)
    if(!appUnlocked||token!==generation||client!==cloud||persistenceBusy)return
    if(pending!==null){
-     if(pending){$("#modal").close();notify("Сервер подтвердил операцию.")}
+     if(pending){if(pendingForm && pendingForm.parentElement===$("#body"))$("#modal").close();notify("Сервер подтвердил операцию.")}
      else notify("Сервер не применил операцию. Можно повторить.")
+     pendingForm=null;
    }
    
-   if(view&&$("#modal").open){
+   if(view&&dialogOpen()){
      deferred=true;statusText("Данные обновились. Закройте окно для синхронизации.")
      return
    }
    recovery=false;deferred=false;statusText("")
-   if(view){adopt(view);render()}
+   if(view){adopt(view);render(true,"sync")}
  }catch(e){
    if(client!==cloud)return
    if(e.status===401||e.message==="SMENA_DENIED"){logoutApp();return}
    disconnected()
  }finally{refreshing=false}
 }
-$("#modal").addEventListener("close",()=>{if(deferred||recovery)setTimeout(refresh,50)})
+for(const dialog of document.querySelectorAll("dialog")) dialog.addEventListener("close",()=>{if(deferred||recovery)setTimeout(refresh,50)})
 window.addEventListener("online",()=>{
  if(appUnlocked)refresh()
  else if(cloud&&!passwordSubmit.disabled&&!passwordInput.value)activate()
@@ -864,7 +955,7 @@ async function save(kind="edit",settings){
    if(view)adopt(view)
    else {recovery=true;statusText("Операция принята. Сверяем данные…")}
  }catch(e){
-   if(e.message==="SMENA_PENDING")recovery=true
+   if(e.message==="SMENA_PENDING"){recovery=true;pendingForm=$("#modal").open?$("#body").firstElementChild:null}
    deferred=true
    const message=sayError(e)
    setTimeout(()=>{if(appUnlocked){notify(message);if($("#modal").open){
@@ -1003,5 +1094,6 @@ function resetLocalData(){
  return cloud.logout()
 }
 
-window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(appUnlocked)render()},120)});setInterval(()=>{if(appUnlocked&&!$("#modal").open&&document.visibilityState==="visible")render()},30000);if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+setInterval(()=>{if(appUnlocked&&!dialogOpen()&&!persistenceBusy&&document.visibilityState==="visible")render(true)},30000);
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

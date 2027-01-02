@@ -225,7 +225,7 @@
         <span class="task-chevron" aria-hidden="true">${icon("chevron-right")}</span>
       </button>`;
       if (app.role !== "tech" || done || !["new", "work"].includes(task.status)) return row;
-      return `<div class="task-swipe" data-status="${task.status}">
+      return `<div class="task-swipe" data-anchor="swipe-${esc(task.id)}" data-status="${task.status}">
         <div class="swipe-actions" inert>
           <button type="button" data-swipe="object-history" aria-label="История объекта">${icon("book")}<span>История</span></button>
           <button type="button" data-swipe="extend" aria-label="Запросить продление">${icon("clock")}<span>Продлить</span></button>
@@ -254,7 +254,7 @@
       const page = Math.min(app.registryPage, max);
       const rows = tasks.slice(page * size, page * size + size);
       const label = done ? "Завершённые задачи" : "Активные задачи";
-      return `<section class="list-panel" aria-label="${label}">
+      return `<section class="list-panel" data-anchor="registry" aria-label="${label}">
           <div class="task-list">
             ${rows.length ? rows.map((task) => taskRow(task, done)).join("") : empty(
               app.q ? "Ничего не найдено" : done ? "Архив пока пуст" : "Активных задач нет",
@@ -352,10 +352,10 @@
       for (const rows of groups.values()) {
         if (!rows.some(({source,job}) => app.helpers.matches(source) || (job && app.helpers.matches(job)))) continue;
         const first = rows[0].source;
-        cards.push(`<section class="panel service-group">
+        cards.push(`<section class="panel service-group" data-anchor="group-${esc(first.objectId)}">
           <header><span class="task-panel">${esc(taskPanel(first))}</span>
             <h2>${esc(taskAddress(first))}</h2><span class="archive-count">${rows.length}</span></header>
-          ${rows.map(({source,job}) => `<article class="service-item">
+          ${rows.map(({source,job}) => `<article class="service-item" data-anchor="service-${esc(source.id)}">
             <div><strong>${esc(source.serviceNeed)}</strong>
               <button type="button" class="btn text small" data-act="details" data-id="${esc(source.id)}">Исходная задача · ${esc(fmt(source.completedAt))}</button>
             </div>
@@ -442,7 +442,7 @@
 
     function eventItem(event, withObject = false) {
       const object = app.db.objects.find((item) => item.id === event.objectId);
-      return `<div class="timeline-item">
+      return `<div class="timeline-item" data-anchor="event-${esc(event.id)}">
         <span class="timeline-marker" aria-hidden="true"></span>
         <div class="timeline-copy">
           <p>${esc(event.text)}</p>
@@ -521,34 +521,34 @@
         </header>
         ${object.deleted ? '<div class="notice notice--warning">Запись удалена из справочника. История задач сохранена.</div>' : ""}
         <div class="object-layout">
-          <section class="panel">
+          <section class="panel" data-anchor="panel-Адрес">
             <header class="panel-head"><h2>Адрес</h2></header>
             ${object.address ? `<p class="note-copy copy-row">
               <span>${esc(object.address)}</span>
               <button type="button" class="icon-btn" data-copy="${esc(object.address)}" aria-label="Скопировать адрес" title="Скопировать адрес">${icon("copy")}</button>
             </p>` : '<p class="muted-copy">Адрес не указан.</p>'}
           </section>
-          <section class="panel">
+          <section class="panel" data-anchor="panel-Контакты">
             <header class="panel-head"><h2>Контакты</h2><span>${contacts.length}</span></header>
             ${contactCards(contacts)}
           </section>
-          <section class="panel">
+          <section class="panel" data-anchor="panel-Примечание">
             <header class="panel-head"><h2>Примечание</h2></header>
             ${object.note ? `<p class="note-copy">${esc(object.note)}</p>` : '<p class="muted-copy">Примечание не заполнено.</p>'}
           </section>
-          <section class="panel">
+          <section class="panel" data-anchor="panel-История пультовых номеров">
             <header class="panel-head"><h2>История пультовых номеров</h2></header>
             ${previousNumbers.length ? `<div class="number-list">${previousNumbers.map(number => `<div class="number-row"><span>${esc(number)}</span><small>прежний</small></div>`).join("")}</div>` : '<p class="muted-copy">Номер не менялся.</p>'}
           </section>
           ${changes.length ? `<details class="fold panel fold-panel"><summary>Журнал изменений <span>${changes.length}</span></summary><div class="timeline">${changes.map((event) => eventItem(event)).join("")}</div></details>` : ""}
-          <section class="panel">
+          <section class="panel" data-anchor="panel-Сводка неисправностей">
             <header class="panel-head"><h2>Сводка неисправностей</h2></header>
             <div class="fault-list">${[...new Set([...faultSummaryDefaults, ...counts.keys()])].map((fault) => {
               const value = counts.get(fault) || 0;
               return `<div class="fault-row"><span>${esc(fault)}</span><span class="fault-track"><i style="width:${Math.round((value / maxCount) * 100)}%"></i></span><b>${value}</b></div>`;
             }).join("")}</div>
           </section>
-          <section class="panel">
+          <section class="panel" data-anchor="panel-История задач">
             <header class="panel-head"><h2>История задач</h2><span>${tasks.length}</span></header>
             ${pageTasks.length ? `<div class="history-list">${pageTasks.map(historyTask).join("")}</div>` : empty("История пока пуста")}
             ${tasks.length > 50 ? `<div class="pagination">
@@ -565,7 +565,7 @@
     }
 
     function settingRow(title, control, value = "") {
-      return `<div class="setting-row"><div class="setting-copy"><h3>${title}</h3>${value ? `<p>${value}</p>` : ""}</div><div class="setting-control">${control}</div></div>`;
+      return `<div class="setting-row" data-anchor="setting-${esc(title)}"><div class="setting-copy"><h3>${title}</h3>${value ? `<p>${value}</p>` : ""}</div><div class="setting-control">${control}</div></div>`;
     }
 
     function settingsGroup(title, rows) {
