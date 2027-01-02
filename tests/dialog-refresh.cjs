@@ -146,7 +146,8 @@ async function check(browser,width,role){
  assert.deepEqual(errors,[]);console.log("PASS",browser.browserType().name(),width,role);
  }catch(e){console.error(errors,await p.locator("body").innerText().then(s=>s.slice(-240)));throw e}finally{await p.close()}
 }
-(async()=>{
+module.exports={fixture};
+if(require.main===module)(async()=>{
  for(const engine of [chromium,webkit]){
    if(engine===webkit&&!fs.existsSync(engine.executablePath())){console.log("WebKit unavailable");continue}
    const browser=await engine.launch(engine===chromium?{channel:"msedge"}:{});

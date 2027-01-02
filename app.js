@@ -41,7 +41,7 @@ function load(raw){if(arguments.length===0)return JSON.parse(JSON.stringify(db))
 document.addEventListener("click",e=>{if(persistenceBusy){e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener("keydown",e=>{if(persistenceBusy&&e.key!=="Tab"){e.preventDefault();e.stopImmediatePropagation()}},true);
 function readScale(){let n=Number(localStorage.getItem(UI_SCALE_KEY));return Number.isFinite(n)&&n>0?Math.round(Math.min(2,Math.max(.5,n))*10)/10:1}
-function applyScale(){let root=document.documentElement,body=document.body;root.style.zoom="";root.style.width="";body.style.zoom=String(uiScale);body.style.width="";body.style.setProperty("--sidebar-viewport-height",`${100/uiScale}dvh`);root.dataset.uiScaleReduced=uiScale<1?"true":"false"}
+function applyScale(){let root=document.documentElement,body=document.body;root.style.zoom="";root.style.width="";body.style.zoom=String(uiScale);body.style.setProperty("--edit-min",Math.ceil(1600/Math.min(uiScale,1))/100+"px");body.style.width="";body.style.setProperty("--sidebar-viewport-height",`${100/uiScale}dvh`);root.dataset.uiScaleReduced=uiScale<1?"true":"false"}
 function changeScale(direction){uiScale=direction==="reset"?1:Math.max(.5,Math.min(2,uiScale+(direction==="up"?0.1:-0.1)));uiScale=Math.round(uiScale*10)/10;localStorage.setItem(UI_SCALE_KEY,String(uiScale));applyScale();render()}
 function fmt(d){if(!d)return "";let date=new Date(d);return Number.isFinite(date.getTime())?new Intl.DateTimeFormat("ru-RU",{dateStyle:"medium",timeStyle:"short"}).format(date):"Дата не указана"}
 function hrs(h){return h+" "+(h%10===1&&h%100!==11?"час":h%10>=2&&h%10<=4&&!(h%100>=12&&h%100<=14)?"часа":"часов")}

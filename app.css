@@ -4444,3 +4444,14 @@ html[data-theme="light"] .task-swipe:hover::after { border-color: var(--hover-ed
   .service-group { padding:var(--space-3) }
   #nav .nav-label { max-width:100%; overflow:hidden; text-overflow:ellipsis }
 }
+
+/* Mobile WebKit measures the focused field after the application's CSS zoom. */
+@supports (-webkit-touch-callout: none) or (-webkit-nbsp-mode: space) {
+  @media (any-pointer: coarse) {
+    body :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"],
+                       [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"]),
+             select, textarea, [contenteditable]:not([contenteditable="false"])) {
+      font-size: max(1em, var(--edit-min, 16px)) !important;
+    }
+  }
+}
